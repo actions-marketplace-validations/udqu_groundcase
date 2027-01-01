@@ -50,21 +50,35 @@ with `verifies` markers; the Groundcase Action gates Groundcase's CI.
 **Done:** the case traces green in CI, plus a short note of everything that did not fit the
 model naturally. That note informs every later step.
 
-### 2. Assumptions and dependency staleness (about 3 days)
+### 2. Assumptions and dependency staleness (done 2027-01-01)
 
-- `ASSUMPTION` items (statement, rationale), optionally bound to code (`stopbot/sim.py::FLOORS`).
+- `ASSUMPTION` items (statement, rationale, optional verification), bound to the files that
+  embody them (`BOUND_TO`). Status `assumed` until validated by any verification method.
 - Requirements declare what they rest on: `ROLE: Assumes`.
-- Evidence records the wording hash of every item it depended on; a change to any upstream
-  item (a parent requirement, an assumption, or an assumption's bound code) makes downstream
-  evidence stale, with the path in the message.
-- Assumptions can be validated (Test, Analysis, Inspection). A safety-related requirement that
-  rests on an unvalidated assumption gets a gap.
-- The safety-case view draws assumptions (GSN has an assumption element).
-- Tutorial: a **new chapter**, so the existing story stays as it is.
+- Evidence records the wording hash of every item. Evidence for a requirement goes stale when
+  an assumption it rests on is reworded or its bound files change; the message names the
+  assumption.
+- `UNVALIDATED_ASSUMPTION`: requirements rest on an assumption that is not verified (medium
+  when safety-related, else low).
+- `[system] test_support`: files every test depends on, beyond its own file, its `conftest.py`
+  and its requirement's code.
+- The safety-case view draws assumptions; tutorial chapter 13 tells the story on stopbot.
 
-**Done:** stopbot declares AS-1 (wet friction is 0.15) and AS-2 (brake actuation is
-immediate); editing `FLOORS` flags SR-1 and SR-4 but not SR-3 or SR-5; the trace shows SR-4
-resting on two unvalidated assumptions.
+Departures from the plan, and why:
+
+- **Bindings are by file, not by symbol** (`stopbot/sim.py`, not `sim.py::FLOORS`): this works
+  for any language and errs towards flagging too much rather than too little.
+- **A parent requirement's rewording does not make its children's evidence stale.** A child's
+  test still shows what the child says; what a parent's change questions is the derivation,
+  which is a review question, not a re-run.
+- **Shared test code is declared (`test_support`), not inferred from imports**, for the same
+  language-neutral reason. pytest's `conftest.py` files are found automatically.
+
+**Done, as built:** stopbot declares AS-1 (wet floor friction) and AS-2 (brakes act within one
+step); both are safety-related gaps naming SR-1 and SR-4. Editing `sim.py` flags SR-1's tests
+(through the binding) and every campaign result (campaigns depend on all sources), but not
+SR-3's test, whose simulator use only `test_support` can declare. Measuring the floor and
+recording the inspection validates AS-1; AS-2 stays the honest open gap.
 
 ### 3. Locked basis (about 1 day)
 

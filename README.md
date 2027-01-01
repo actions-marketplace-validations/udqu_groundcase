@@ -156,6 +156,41 @@ Design campaign rows around the conditions your requirements name. If a campaign
 scenarios into one row per mode, no criterion can target a single scenario ("stopping
 on a wet floor"); give such conditions their own rows or their own campaign.
 
+### Assumptions
+
+Evidence rests on things nobody tests: a floor's friction, how fast the brakes act, whether
+the simulator is realistic. Write them down as assumptions, and say which requirements rest on
+them:
+
+```
+[ASSUMPTION]
+UID: AS-1
+TITLE: Wet floor friction
+STATEMENT: >>>
+On the wettest floor the robot operates on, tyre-floor friction is at least 0.15.
+<<<
+BOUND_TO: >>>
+stopbot/sim.py
+<<<
+
+[REQUIREMENT]
+UID: SR-4
+...
+RELATIONS:
+- TYPE: Parent
+  VALUE: AS-1
+  ROLE: Assumes
+```
+
+An assumption nobody has validated is a gap (`UNVALIDATED_ASSUMPTION`) that names what rests
+on it. It can be validated like a requirement: tests, criteria, or a recorded inspection.
+Evidence for a requirement goes stale when an assumption it rests on is reworded, or when the
+code it is `BOUND_TO` changes, and the report names the assumption. Bindings are by file, so
+they work for any language.
+
+Tests also depend on files beyond their own: list shared helpers and data in `groundcase.toml`
+as `[system] test_support = [...]` (pytest's `conftest.py` files are found automatically).
+
 ### Gaps
 
 | Code | Meaning |
@@ -165,6 +200,7 @@ on a wet floor"); give such conditions their own rows or their own campaign.
 | `NOT_RUN` | links exist but no evidence covers them |
 | `FAILING` | a linked test failed, a criterion is violated (with the rows and values), or a recorded analysis or inspection found the requirement not met |
 | `MANUAL_EVIDENCE_REQUIRED` | an analysis or inspection is declared but not yet recorded (info) |
+| `UNVALIDATED_ASSUMPTION` | requirements rest on an assumption nobody has validated |
 | `STALE_EVIDENCE` | relevant files changed since the evidence was produced |
 | `UNCOMMITTED_EVIDENCE` | evidence came from uncommitted code, so it can't be reproduced from any commit |
 | `UNTRUSTED_PROVENANCE` | evidence was imported; the commit that produced it is unknown |

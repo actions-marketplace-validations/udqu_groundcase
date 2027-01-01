@@ -32,6 +32,29 @@ ELEMENTS:
   - TITLE: RATIONALE
     TYPE: String
     REQUIRED: False
+- TAG: ASSUMPTION
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: VERIFICATION
+    TYPE: MultipleChoice(Test, Simulation, Analysis, Inspection)
+    REQUIRED: False
+  - TITLE: ACCEPTANCE
+    TYPE: String
+    REQUIRED: False
+  - TITLE: BOUND_TO
+    TYPE: String
+    REQUIRED: False
+  - TITLE: RATIONALE
+    TYPE: String
+    REQUIRED: False
 - TAG: REQUIREMENT
   FIELDS:
   - TITLE: UID
@@ -62,3 +85,5 @@ ELEMENTS:
   - TYPE: Parent
   - TYPE: Parent
     ROLE: Mitigates
+  - TYPE: Parent
+    ROLE: Assumes

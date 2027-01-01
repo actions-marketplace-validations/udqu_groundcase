@@ -20,6 +20,7 @@ from groundcase import evidence
 from groundcase.cli import parser
 from groundcase.config import load_case
 from groundcase.init import create
+from groundcase.report import ICON
 from groundcase.trace import build
 
 REPO = Path(__file__).resolve().parents[1]
@@ -48,7 +49,7 @@ def test_every_gap_code_is_documented(code):
     assert f"`{code}`" in DOCS
 
 
-@pytest.mark.parametrize("status", ["verified", "weak", "partial", "failing", "unverified", "manual"])
+@pytest.mark.parametrize("status", sorted(ICON))          # every status the report can show
 @pytest.mark.verifies("GC-12")
 def test_every_status_is_documented(status):
     assert f"**{status}**" in DOCS
@@ -170,6 +171,46 @@ def test_the_braking_command_never_exceeds_the_payload_limit():
     assert all(s.status == "verified" for s in tr.statuses)
     assert tr.gaps == []
 
+
+    # ch. 13: the assumptions, taken from the tutorial's own text
+    tut = (TUTORIAL / "TUTORIAL.md").read_text()
+    ch13 = tut[tut.index("## 13. What the evidence rests on"):tut.index("## 14. Beyond")]
+    section = re.search(r"```\n(\[\[SECTION\]\]\nTITLE: Assumptions\n.*?\[\[/SECTION\]\]\n)```", ch13, re.S).group(1)
+    assumes = re.search(r"```\n(- TYPE: Parent\n  VALUE: AS-1\n  ROLE: Assumes\n.*?)```", ch13, re.S).group(1)
+    text = sdoc.read_text()
+    first = text.index("[[SECTION]]")
+    text = text[:first] + section + "\n" + text[first:]
+    for uid in ("SR-1", "SR-4"):
+        i = text.index(f"UID: {uid}\n")
+        j = text.index("ROLE: Mitigates\n", i) + len("ROLE: Mitigates\n")
+        text = text[:j] + assumes + text[j:]
+    sdoc.write_text(text)
+    tr = build(case)
+    st = {s.uid: s.status for s in tr.statuses}
+    assert st["AS-1"] == st["AS-2"] == "assumed"
+    assert {g.id for g in tr.gaps} == {"UNVALIDATED_ASSUMPTION:AS-1", "UNVALIDATED_ASSUMPTION:AS-2"}
+
+    sim = sb / "stopbot" / "sim.py"
+    old_floors, new_floors = 'FLOORS = {"dry": 0.5, "wet": 0.15}', 'FLOORS = {"dry": 0.5, "wet": 0.18}'
+    assert old_floors in sim.read_text() and new_floors in ch13
+    sim.write_text(sim.read_text().replace(old_floors, new_floors))
+    text = sdoc.read_text()
+    assert text.count("at least 0.15.\n<<<\n") == 1
+    sdoc.write_text(text.replace("at least 0.15.\n<<<\n", "at least 0.18.\n<<<\nVERIFICATION: Inspection\n"))
+    commit_all(sb, "Wet floor friction as measured: 0.18")
+    tr = build(case)
+    assert "stopbot/sim.py (bound to AS-1, AS-2)" in next(g for g in tr.gaps if g.id == "STALE_EVIDENCE:SR-1").message
+    evidence.run_tests(case)
+    evidence.run_campaign(case, "stopbot")
+    as1 = next(i for i in tr.items if i.uid == "AS-1")
+    report.write_text("lowest friction 0.18\n")
+    evidence.record_manual(case, "AS-1", as1.statement, "Inspection", "pass", [report],
+                           "measured 0.18", "Reader", "test engineer")
+    tr = build(case)
+    st = {s.uid: s.status for s in tr.statuses}
+    assert st["AS-1"] == "verified" and st["AS-2"] == "assumed"
+    assert all(v == "verified" for k, v in st.items() if k.startswith("S"))
+    assert {g.id for g in tr.gaps} == {"UNVALIDATED_ASSUMPTION:AS-2"}
 
 @pytest.mark.verifies("GC-4", "GC-12")
 def test_the_main_story_holds_on_a_machine_fast_enough_to_make_every_record_in_one_second(

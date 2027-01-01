@@ -23,8 +23,8 @@ def record(case: Case, uid: str, method: str | None, files: list[Path]) -> Path:
     items = {i.uid: i for i in strictdoc.load_items(case.requirement_paths,
                                                     case.dir / ".groundcase-cache")}
     it = items.get(uid)
-    if it is None or it.kind != "REQUIREMENT":
-        raise ValueError(f"{uid} is not a requirement in this case")
+    if it is None or it.kind not in ("REQUIREMENT", "ASSUMPTION"):
+        raise ValueError(f"{uid} is not a requirement or assumption in this case")
     declared = [m for m in evidence.MANUAL_METHODS if m in it.methods]
     if method is None:
         if len(declared) != 1:
@@ -40,7 +40,7 @@ def record(case: Case, uid: str, method: str | None, files: list[Path]) -> Path:
     role = input("Your role (e.g. safety engineer, test engineer): ").strip()
     outcome = ""
     while outcome not in evidence.OUTCOMES:
-        outcome = input("Outcome: is the requirement met? [pass/fail]: ").strip()
+        outcome = input(f"Outcome: is {uid} met? [pass/fail]: ").strip()
     summary = ""
     while not summary:
         summary = input("Summary (required: what you checked and what you found): ").strip()

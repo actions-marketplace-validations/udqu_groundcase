@@ -52,6 +52,11 @@ requirements verified on the first run. Linking the tests exposed a missing requ
 - **Vocabulary.** The severity scale (Catastrophic, Hazardous, Major, Minor) and the "Safety"
   column come from safety engineering. They worked here, but for a software tool they mean
   "assurance-critical". A domain pack could name them.
+- **Whole-file bindings make inspections of large documents churn.** GC-13's inspection names
+  `README.md`; adding an unrelated README section (assumptions, in step 2) made it stale, and
+  it had to be recorded again. Correct, but costly for a file that changes often. Binding to a
+  part of a file would fix it, at the price of language-specific anchors; for now, keep
+  inspected statements in files that rarely change.
 - **IMPLEMENTED_IN is coarse for cross-cutting behaviour.** GC-1 (staleness) lives in
   `trace.py` and `git.py` but also depends on `config.py`; listing every file makes most
   changes stale everything, listing too few misses some. Step 2's explicit dependencies may be

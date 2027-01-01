@@ -59,6 +59,13 @@ def _system_state(case: Case) -> dict:
             "dirty_sha256": {p: file_sha256(root / p) for p in dirty}, "vcs": "git"}
 
 
+def _items_sha256(case: Case) -> dict[str, str]:
+    """The wording hash of every requirement, hazard and assumption when the evidence was made,
+    so a later change to something the evidence rests on (an assumption) can be detected."""
+    items = strictdoc.load_items(case.requirement_paths, case.dir / ".groundcase-cache")
+    return {i.uid: statement_sha256(i.statement) for i in items}
+
+
 def file_sha256(p: Path) -> str | None:
     """Content hash of a working-tree file; None if it was deleted."""
     return _sha256(p) if p.is_file() else None
@@ -122,6 +129,7 @@ def run_tests(case: Case, extra_args: list[str] | None = None) -> Path:
         "command": shlex.join(cmd), "exit_code": r.returncode,
         "duration_s": round(time.time() - t0, 1), "environment": _environment(),
         "requirements_fingerprint": strictdoc.fingerprint(case.requirement_paths),
+        "items_sha256": _items_sha256(case),
         "raw": [{"path": _rel(case, junit), "sha256": _sha256(junit)},
                 {"path": _rel(case, raw / "output.txt"), "sha256": _sha256(raw / "output.txt")}],
         "results": results,
@@ -149,6 +157,7 @@ def run_campaign(case: Case, name: str) -> Path:
         "command": shlex.join(cmd), "exit_code": r.returncode,
         "duration_s": round(time.time() - t0, 1), "environment": _environment(),
         "requirements_fingerprint": strictdoc.fingerprint(case.requirement_paths),
+        "items_sha256": _items_sha256(case),
         "raw": [{"path": _rel(case, result_file), "sha256": _sha256(result_file)}],
         "results": json.loads(result_file.read_text()),
     }
@@ -178,6 +187,7 @@ def import_campaign(case: Case, name: str, file: Path, note: str | None = None) 
         "produced_at": produced.isoformat(), "imported_from": str(file), "note": note,
         "command": None, "exit_code": None, "duration_s": None, "environment": _environment(),
         "requirements_fingerprint": strictdoc.fingerprint(case.requirement_paths),
+        "items_sha256": _items_sha256(case),
         "raw": [{"path": _rel(case, copy), "sha256": _sha256(copy)}],
         "results": json.loads(copy.read_text()),
     }
@@ -260,6 +270,7 @@ def record_manual(case: Case, uid: str, statement: str, method: str, outcome: st
         "created": _created(), "provenance": "recorded", "system": _system_state(case),
         "command": None, "exit_code": None, "duration_s": None, "environment": _environment(),
         "requirements_fingerprint": strictdoc.fingerprint(case.requirement_paths),
+        "items_sha256": _items_sha256(case),
         "raw": [{"path": _rel(case, c), "sha256": _sha256(c)} for c in copies],
         "results": {"outcome": outcome},
         "subject": uid, "method": method, "subject_sha256": statement_sha256(statement),

@@ -95,6 +95,23 @@ RELATIONS:
   ROLE: Mitigates
 
 [REQUIREMENT]
+UID: GC-15
+TIER: System
+VERIFICATION: Test
+TITLE: Evidence goes stale when an assumption it rests on changes
+STATEMENT: >>>
+Evidence for a requirement shall stop counting as current once an assumption the requirement rests on has been reworded, or the code that assumption is bound to has changed, and the report shall name the assumption.
+<<<
+IMPLEMENTED_IN: >>>
+src/groundcase/trace.py
+src/groundcase/evidence.py
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GC-HZ-1
+  ROLE: Mitigates
+
+[REQUIREMENT]
 UID: GC-3
 TIER: System
 VERIFICATION: Test
@@ -186,6 +203,22 @@ VERIFICATION: Test
 TITLE: Structural holes are gaps
 STATEMENT: >>>
 A requirement whose declared method has nothing behind it, a hazard no requirement mitigates, and a link to something that does not exist shall each be reported as a gap, without running anything.
+<<<
+IMPLEMENTED_IN: >>>
+src/groundcase/trace.py
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GC-HZ-5
+  ROLE: Mitigates
+
+[REQUIREMENT]
+UID: GC-16
+TIER: System
+VERIFICATION: Test
+TITLE: Unvalidated assumptions are gaps
+STATEMENT: >>>
+An assumption that requirements rest on and that is not verified shall be reported as a gap naming those requirements, at medium severity when any of them is safety-related.
 <<<
 IMPLEMENTED_IN: >>>
 src/groundcase/trace.py
