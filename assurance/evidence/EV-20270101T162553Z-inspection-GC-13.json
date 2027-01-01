@@ -1,0 +1,42 @@
+{
+  "schema": "groundcase/evidence/v1",
+  "id": "EV-20270101T162553Z-inspection-GC-13",
+  "kind": "manual",
+  "campaign": null,
+  "created": "2027-01-01T16:25:53.259275+00:00",
+  "provenance": "recorded",
+  "system": {
+    "name": "groundcase",
+    "commit": "18e689e5134772a48cbb5e6804a2e2b635a0c1bd",
+    "dirty_paths": [],
+    "dirty_sha256": {},
+    "vcs": "git"
+  },
+  "command": null,
+  "exit_code": null,
+  "duration_s": null,
+  "environment": {
+    "python": "3.11.2",
+    "platform": "Linux-7.0.14-linuxkit-x86_64-with-glibc2.36",
+    "groundcase": "0.1.0"
+  },
+  "requirements_fingerprint": "df0644ece650ed71391a6b25a7eb808c5dbcf8821c2dae09489389b6130e8f4f",
+  "raw": [
+    {
+      "path": "raw/EV-20270101T162553Z-inspection-GC-13/inspection-gc13.md",
+      "sha256": "d5bb2bc0b9a030d427ea3e7d30c8a2c93d1af460ba7f6945bc87df94c2648754"
+    }
+  ],
+  "results": {
+    "outcome": "pass"
+  },
+  "subject": "GC-13",
+  "method": "Inspection",
+  "subject_sha256": "4ae23d780ec11a396ad1bcf343cc067133ed06ad50aaf0f3a9db82f61e4296db",
+  "summary": "README and every assessment state that Groundcase does not certify anything.",
+  "recorded_by": {
+    "name": "Utku Eren",
+    "role": "maintainer",
+    "os_user": "node"
+  }
+}
