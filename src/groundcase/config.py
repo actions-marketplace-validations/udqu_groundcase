@@ -39,6 +39,19 @@ class Case:
     citation_roots: list[Path] = field(default_factory=list)   # extra folders findings may cite
 
     @property
+    def own_paths(self) -> tuple[str, ...]:
+        """The case folder relative to the system root, if the case lives inside the system.
+
+        Groundcase's own output there (evidence, findings, assessments) is not a change to the
+        system, so git status and change detection leave it out.
+        """
+        try:
+            rel = self.dir.resolve().relative_to(self.system_root.resolve())
+        except ValueError:
+            return ()
+        return (rel.as_posix(),) if rel.parts else ()
+
+    @property
     def evidence_dir(self) -> Path:
         return self.dir / "evidence"
 

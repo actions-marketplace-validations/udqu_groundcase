@@ -53,3 +53,4 @@ groundcase = ["schemas/*.json", "grammar/*.sgra"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["verifies(*ids): the Groundcase requirements a test verifies (see assurance/)"]

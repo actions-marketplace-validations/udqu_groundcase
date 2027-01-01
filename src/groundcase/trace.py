@@ -96,6 +96,22 @@ def _strip_symbol(p: str) -> str:
     return p.split("::", 1)[0].strip()
 
 
+def _conftests(root: Path, test_files: list[str]) -> set[str]:
+    """The conftest.py files pytest loads for these tests: in each test's folder and every
+    folder above it, up to the system root. Their fixtures shape what the tests check."""
+    found = set()
+    for f in test_files:
+        d = Path(f).parent
+        while True:
+            c = d / "conftest.py"
+            if (root / c).is_file():
+                found.add(c.as_posix())
+            if d == Path("."):
+                break
+            d = d.parent
+    return found
+
+
 def _touches(changed: list[str], paths: list[str]) -> list[str]:
     """Changed files that are, or sit under, any of ``paths``."""
     out = []
@@ -125,7 +141,7 @@ class _Freshness:
         if not commit:
             return None
         if commit not in self._changed:
-            self._changed[commit] = git.changed_since(self.root, commit)
+            self._changed[commit] = git.changed_since(self.root, commit, self.case.own_paths)
         return self._changed[commit]
 
     def staleness(self, rec: dict, paths: list[str]) -> str | None:
@@ -135,7 +151,7 @@ class _Freshness:
                 return "imported evidence and the system is not under version control"
             when = datetime.fromisoformat(rec["produced_at"])
             later = git.commits_touching_since(self.root, when, paths)
-            dirty = _touches(git.dirty_paths(self.root), paths)
+            dirty = _touches(git.dirty_paths(self.root, self.case.own_paths), paths)
             if later or dirty:
                 parts = []
                 if later:
@@ -284,7 +300,8 @@ def build(case: Case) -> Trace:
                         f"linked test(s) absent from {usable_test['id']} or skipped",
                         missing + skipped + [usable_test["id"]], safe)
                 else:
-                    paths = sorted({t.file for t in linked} | set(impl_paths))
+                    paths = sorted({t.file for t in linked} | set(impl_paths)
+                                   | _conftests(case.system_root, [t.file for t in linked]))
                     why = fresh.staleness(usable_test, paths)
                     dirty_run = _touches(usable_test["system"].get("dirty_paths", []), paths)
                     if why:
@@ -426,7 +443,7 @@ def build(case: Case) -> Trace:
         case_dir=str(case.dir), system=case.system_name, system_root=str(root),
         citation_roots=[str(r) for r in case.citation_roots],
         head=git.head(root) if fresh.is_repo else None,
-        dirty_paths=git.dirty_paths(root) if fresh.is_repo else [],
+        dirty_paths=git.dirty_paths(root, case.own_paths) if fresh.is_repo else [],
         requirements_fingerprint=strictdoc.fingerprint(case.requirement_paths),
         evidence_used=[r["id"] for r in ([usable_test] if usable_test else []) + list(usable_camps.values())]
         + sorted(set(used_manual)),

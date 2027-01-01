@@ -54,7 +54,7 @@ def _system_state(case: Case) -> dict:
     root = case.system_root
     if not git.is_repo(root):
         return {"name": case.system_name, "commit": None, "dirty_paths": [], "vcs": None}
-    dirty = git.dirty_paths(root)
+    dirty = git.dirty_paths(root, case.own_paths)
     return {"name": case.system_name, "commit": git.head(root), "dirty_paths": dirty,
             "dirty_sha256": {p: file_sha256(root / p) for p in dirty}, "vcs": "git"}
 
@@ -87,6 +87,19 @@ def _rel(case: Case, p: Path) -> str:
     return p.relative_to(case.evidence_dir).as_posix()
 
 
+def _run(cmd: list[str], case: Case, raw: Path, what: str, timeout: float | None = None):
+    """Run ``cmd`` in the system root, logging to raw/output.txt. A command that cannot start
+    leaves nothing behind: its raw folder is removed, since no record will point to it."""
+    try:
+        with open(raw / "output.txt", "w") as log:
+            return subprocess.run(cmd, cwd=case.system_root, stdout=log, stderr=subprocess.STDOUT,
+                                  timeout=timeout)
+    except OSError as e:
+        shutil.rmtree(raw, ignore_errors=True)
+        raise RuntimeError(f"could not start the {what} {cmd[0]!r}: {e.strerror}. Check the command "
+                           "in groundcase.toml, or activate the environment it needs") from e
+
+
 def run_tests(case: Case, extra_args: list[str] | None = None) -> Path:
     """Run the system's test command with JUnit output and record the result."""
     if not case.verify_command:
@@ -98,9 +111,7 @@ def run_tests(case: Case, extra_args: list[str] | None = None) -> Path:
     cmd = shlex.split(case.verify_command) + (extra_args or []) + [
         f"--junitxml={junit}", "-o", "junit_family=xunit2"]
     t0 = time.time()
-    with open(raw / "output.txt", "w") as log:
-        r = subprocess.run(cmd, cwd=case.system_root, stdout=log, stderr=subprocess.STDOUT,
-                           timeout=case.verify_timeout_min * 60)
+    r = _run(cmd, case, raw, "test command", timeout=case.verify_timeout_min * 60)
     if not junit.exists():
         raise RuntimeError(f"test command produced no JUnit XML (exit {r.returncode}); "
                            f"see {raw / 'output.txt'}")
@@ -128,8 +139,7 @@ def run_campaign(case: Case, name: str) -> Path:
     state = _system_state(case)
     cmd = shlex.split(camp.command.format(out=raw))
     t0 = time.time()
-    with open(raw / "output.txt", "w") as log:
-        r = subprocess.run(cmd, cwd=case.system_root, stdout=log, stderr=subprocess.STDOUT)
+    r = _run(cmd, case, raw, f"campaign {name!r}")
     result_file = raw / camp.output
     if r.returncode or not result_file.exists():
         raise RuntimeError(f"campaign {name!r} failed (exit {r.returncode}); see {raw / 'output.txt'}")

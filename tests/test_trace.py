@@ -3,13 +3,14 @@ import subprocess
 
 import pytest
 
-from conftest import commit_all, gap_codes, mini_case_in, status, write_json
+from conftest import commit_all, gap_codes, git, mini_case_in, status, write_json
 from groundcase import assess, criteria, evidence
 from groundcase.findings import validate as validate_findings
 from groundcase.trace import build
 
 
 # --- structure, before any evidence ---------------------------------------
+@pytest.mark.verifies("GC-8")
 def test_structural_gaps_are_found_without_running_anything(mini):
     tr = build(mini)
     assert "UNMITIGATED_HAZARD" in gap_codes(tr, "HAZ-2")
@@ -21,6 +22,7 @@ def test_structural_gaps_are_found_without_running_anything(mini):
     assert status(tr, "REQ-2") == "unverified"
 
 
+@pytest.mark.verifies("GC-8")
 def test_safety_relevance_propagates_down_from_a_hazard(mini):
     tr = build(mini)
     safe = {s.uid: s.safety_related for s in tr.statuses}
@@ -29,11 +31,13 @@ def test_safety_relevance_propagates_down_from_a_hazard(mini):
     assert no_test.severity == "medium"             # not safety-related
 
 
+@pytest.mark.verifies("GC-11")
 def test_gap_ids_are_deterministic(mini):
     assert [g.id for g in build(mini).gaps] == [g.id for g in build(mini).gaps]
 
 
 # --- test evidence ----------------------------------------------------------
+@pytest.mark.verifies("GC-1")
 def test_passing_tests_on_a_clean_commit_verify_the_requirement(mini):
     evidence.run_tests(mini)
     tr = build(mini)
@@ -41,6 +45,7 @@ def test_passing_tests_on_a_clean_commit_verify_the_requirement(mini):
     assert not gap_codes(tr, "REQ-2")
 
 
+@pytest.mark.verifies("GC-14")
 def test_a_failing_parametrised_case_fails_the_requirement(mini):
     (mini.system_root / "src" / "brake.py").write_text("def brake(x):\n    return x\n")
     commit_all(mini.system_root)
@@ -50,6 +55,7 @@ def test_a_failing_parametrised_case_fails_the_requirement(mini):
     assert "FAILING" in gap_codes(tr, "REQ-2")
 
 
+@pytest.mark.verifies("GC-1")
 def test_changing_implementation_after_the_run_makes_evidence_stale(mini):
     evidence.run_tests(mini)
     (mini.system_root / "src" / "brake.py").write_text("def brake(x):\n    return min(x, 0.9)\n")
@@ -61,6 +67,7 @@ def test_changing_implementation_after_the_run_makes_evidence_stale(mini):
     assert "STALE_EVIDENCE" in gap_codes(build(mini), "REQ-2")
 
 
+@pytest.mark.verifies("GC-1")
 def test_unrelated_changes_do_not_make_evidence_stale(mini):
     evidence.run_tests(mini)
     (mini.system_root / "README.md").write_text("docs\n")
@@ -68,6 +75,7 @@ def test_unrelated_changes_do_not_make_evidence_stale(mini):
     assert status(build(mini), "REQ-2") == "verified"
 
 
+@pytest.mark.verifies("GC-3")
 def test_evidence_from_uncommitted_code_is_flagged(mini):
     (mini.system_root / "src" / "brake.py").write_text(
         "def brake(x):\n    return min(x, 1.0)  # tweak\n")
@@ -78,6 +86,7 @@ def test_evidence_from_uncommitted_code_is_flagged(mini):
 
 
 # --- campaigns and acceptance criteria -------------------------------------
+@pytest.mark.verifies("GC-9", "GC-14")
 def test_campaign_criteria_pass_and_fail(mini):
     evidence.run_campaign(mini, "stop")
     tr = build(mini)
@@ -86,6 +95,7 @@ def test_campaign_criteria_pass_and_fail(mini):
     assert crit["passed"] and crit["detail"] == "2/2 rows pass"
 
 
+@pytest.mark.verifies("GC-9")
 def test_failing_criterion_reports_the_rows_and_values(mini):
     # Point REQ-1 at a campaign that stops in 12/13 m.
     p = mini.requirement_paths[0] / "mini.sdoc"
@@ -97,6 +107,7 @@ def test_failing_criterion_reports_the_rows_and_values(mini):
     assert status(tr, "REQ-1") == "failing"
 
 
+@pytest.mark.verifies("GC-9")
 def test_a_criterion_matching_no_rows_is_an_error_not_a_pass(mini):
     p = mini.requirement_paths[0] / "mini.sdoc"
     p.write_text(p.read_text().replace("stop / * / distance", "stop / snow / distance"))
@@ -106,6 +117,7 @@ def test_a_criterion_matching_no_rows_is_an_error_not_a_pass(mini):
     assert status(tr, "REQ-1") == "unverified"
 
 
+@pytest.mark.verifies("GC-3")
 def test_imported_results_never_count_as_fully_trusted(mini, tmp_path):
     f = write_json(tmp_path / "stop.json", {"dry": {"distance": 5.0}})
     evidence.import_campaign(mini, "stop", f)
@@ -121,6 +133,7 @@ def test_imported_results_never_count_as_fully_trusted(mini, tmp_path):
     ("loop a m <= 1", False),
     ("loop / a / m <= x", False),
 ])
+@pytest.mark.verifies("GC-9")
 def test_criterion_syntax(text, ok):
     if ok:
         criteria.parse(text)
@@ -130,6 +143,7 @@ def test_criterion_syntax(text, ok):
 
 
 # --- integrity --------------------------------------------------------------
+@pytest.mark.verifies("GC-5")
 def test_tampered_raw_evidence_is_detected_and_not_used(mini):
     p = evidence.run_tests(mini)
     rec = json.loads(p.read_text())
@@ -151,6 +165,7 @@ def _findings(*evidence_refs, subjects=("REQ-2",)):
                           "challenge": {"status": "survived", "note": "n"}}]}
 
 
+@pytest.mark.verifies("GC-6")
 def test_findings_with_resolvable_citations_are_accepted(mini):
     tr = build(mini)
     doc = _findings(("file", "src/brake.py:2"), ("test", "tests/test_brake.py::test_brake_saturates"),
@@ -167,12 +182,14 @@ def test_findings_with_resolvable_citations_are_accepted(mini):
     ([("item", "REQ-1")], ("REQ-2",), "cites only requirement IDs"),
     ([("file", "src/brake.py")], ("REQ-42",), "not a requirement"),
 ])
+@pytest.mark.verifies("GC-6")
 def test_findings_with_unresolvable_citations_are_rejected(mini, refs, subjects, expect):
     errs = validate_findings(_findings(*refs, subjects=subjects), build(mini), set())
     assert any(expect in e for e in errs), errs
 
 
 # --- assessments and decisions -----------------------------------------------
+@pytest.mark.verifies("GC-5")
 def test_assessment_pins_evidence_and_detects_later_edits(mini):
     evidence.run_tests(mini)
     tr = build(mini)
@@ -185,12 +202,14 @@ def test_assessment_pins_evidence_and_detects_later_edits(mini):
     assert any("changed after the assessment" in m for m in assess.check(mini))
 
 
+@pytest.mark.verifies("GC-7")
 def test_decisions_cannot_be_recorded_without_a_terminal(mini):
     p = assess.create(mini, build(mini), [], None, [])
     with pytest.raises(PermissionError):
         assess.decide(mini, p.stem)
 
 
+@pytest.mark.verifies("GC-10")
 def test_cli_trace_fail_on_gives_a_ci_exit_code(mini):
     import sys
     r = subprocess.run([sys.executable, "-m", "groundcase.cli", "--case", str(mini.dir),
@@ -198,6 +217,7 @@ def test_cli_trace_fail_on_gives_a_ci_exit_code(mini):
     assert r.returncode == 1, r.stderr
 
 
+@pytest.mark.verifies("GC-1")
 def test_uncommitted_evidence_goes_stale_once_that_file_changes_again(mini):
     f = mini.system_root / "src" / "brake.py"
     f.write_text("def brake(x):\n    return min(x, 1.0)  # tweak\n")
@@ -218,6 +238,7 @@ def test_safety_case_view_shows_hazards_requirements_and_status(mini):
 
 
 # --- citation pinning and roots ----------------------------------------------
+@pytest.mark.verifies("GC-6")
 def test_a_quote_pins_a_file_citation_and_reports_where_the_text_moved(mini):
     tr = build(mini)
     ok = _findings(("file", "src/brake.py:2"))
@@ -232,12 +253,14 @@ def test_a_quote_pins_a_file_citation_and_reports_where_the_text_moved(mini):
     assert any("does not appear anywhere" in e for e in validate_findings(gone, tr, set()))
 
 
+@pytest.mark.verifies("GC-6")
 def test_quotes_are_refused_on_citations_they_cannot_check(mini):
     doc = _findings(("file", "src/brake.py"), ("gap", "NO_TEST:REQ-3"))
     doc["findings"][0]["evidence"][1]["quote"] = "anything"
     assert any("only checked on file citations" in e for e in validate_findings(doc, build(mini), set()))
 
 
+@pytest.mark.verifies("GC-6")
 def test_extra_citation_roots_make_shared_files_citable(mini, tmp_path):
     shared = tmp_path / "shared"
     (shared / "domains").mkdir(parents=True)
@@ -250,6 +273,7 @@ def test_extra_citation_roots_make_shared_files_citable(mini, tmp_path):
     assert validate_findings(doc, build(load_case(mini.dir)), set()) == []
 
 
+@pytest.mark.verifies("GC-6")
 def test_a_moved_quote_points_at_its_line_even_for_a_multi_line_citation(mini):
     (mini.system_root / "src" / "brake.py").write_text("\n" * 10 + "def brake(x):\n    return min(x, 1.0)\n")
     doc = _findings(("file", "src/brake.py:1-5"))
@@ -258,6 +282,7 @@ def test_a_moved_quote_points_at_its_line_even_for_a_multi_line_citation(mini):
     assert any("appears at line 12" in e and "more" not in e for e in errs), errs
 
 
+@pytest.mark.verifies("GC-1")
 def test_python_bytecode_caches_do_not_make_evidence_stale(mini):
     evidence.run_tests(mini)
     cache = mini.system_root / "src" / "__pycache__"
@@ -266,6 +291,7 @@ def test_python_bytecode_caches_do_not_make_evidence_stale(mini):
     assert status(build(mini), "REQ-2") == "verified"
 
 
+@pytest.mark.verifies("GC-1")
 def test_a_system_in_a_subfolder_of_a_repository_is_traced_correctly(tmp_path):
     """Monorepo: git reports paths from the repository root, not the system folder."""
     import shutil
@@ -288,6 +314,7 @@ def test_a_system_in_a_subfolder_of_a_repository_is_traced_correctly(tmp_path):
     assert "src/brake.py" in next(g for g in tr.gaps if g.code == "STALE_EVIDENCE").message
 
 
+@pytest.mark.verifies("GC-3")
 def test_a_shallow_clone_names_itself_as_the_reason_evidence_is_stale(mini):
     evidence.run_tests(mini)
     (mini.system_root / "README").write_text("later commit\n")
@@ -298,3 +325,34 @@ def test_a_shallow_clone_names_itself_as_the_reason_evidence_is_stale(mini):
                    check=True, capture_output=True)
     stale = next(g for g in build(mini).gaps if g.code == "STALE_EVIDENCE")
     assert "shallow clone" in stale.message and "fetch-depth: 0" in stale.message
+
+
+@pytest.mark.verifies("GC-1")
+def test_a_case_inside_its_system_does_not_count_its_own_output_as_changes(tmp_path):
+    repo = tmp_path / "repo"
+    case = mini_case_in(repo, repo / "assurance")
+    git(repo, "init", "-q")
+    commit_all(repo, "system and case")
+    evidence.run_tests(case)                           # writes into assurance/evidence/
+    rec = evidence.load_all(case)[-1]
+    assert rec["system"]["dirty_paths"] == []
+    tr = build(case)
+    assert tr.dirty_paths == []
+    assert status(tr, "REQ-2") == "verified"
+
+
+def test_a_command_that_cannot_start_leaves_nothing_behind(mini):
+    mini.verify_command = "no-such-program-xyz -q"
+    with pytest.raises(RuntimeError, match="could not start the test command"):
+        evidence.run_tests(mini)
+    assert not list((mini.evidence_dir / "raw").iterdir()) if (mini.evidence_dir / "raw").exists() else True
+
+
+@pytest.mark.verifies("GC-1")
+def test_changing_a_shared_fixture_makes_test_evidence_stale(mini):
+    evidence.run_tests(mini)
+    conftest = mini.system_root / "tests" / "conftest.py"
+    conftest.write_text(conftest.read_text() + "\n# a changed fixture\n")
+    commit_all(mini.system_root)
+    stale = [g for g in build(mini).gaps if g.code == "STALE_EVIDENCE" and g.subject == "REQ-2"]
+    assert stale and "tests/conftest.py" in stale[0].message

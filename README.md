@@ -14,7 +14,7 @@ it tells you, deterministically, where the chain breaks. Agent skills work on to
 graph to find what a machine can't: a test that doesn't really check what the requirement
 says, a threshold with no stated conditions, a scenario nobody has run.
 
-Agents prepare evidence and find gaps. **They never certify, approve or release anything.**
+Groundcase and its agents prepare evidence and find gaps. **They never certify, approve or release anything.**
 Decisions, analyses and inspections are recorded only by a person, from an interactive terminal.
 
 > Status: early (v0.1). The core is domain-neutral; domain knowledge lives in packs.
@@ -86,7 +86,8 @@ jobs:
         with:
           case: assurance         # folder holding groundcase.toml
           fail-on: high           # high | medium | low | info | none (report only)
-          verify: "false"         # "true" runs the system's tests first (install its dependencies before)
+          verify: "false"         # "true" runs the system's tests first: set up Python and install the
+                                  # test dependencies in earlier steps, and set python-version: "" here
 ```
 
 Outputs: `high`, `medium`, `low` and `info` (gap counts), `report` (Markdown) and `json`

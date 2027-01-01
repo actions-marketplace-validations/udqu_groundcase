@@ -37,21 +37,25 @@ def _commands() -> set[str]:
     return set(sub.choices)
 
 
+@pytest.mark.verifies("GC-12")
 def test_the_gap_code_list_is_found():
     assert len(_gap_codes()) >= 18          # guards the regex above against silently matching nothing
 
 
 @pytest.mark.parametrize("code", sorted(_gap_codes()))
+@pytest.mark.verifies("GC-12")
 def test_every_gap_code_is_documented(code):
     assert f"`{code}`" in DOCS
 
 
 @pytest.mark.parametrize("status", ["verified", "weak", "partial", "failing", "unverified", "manual"])
+@pytest.mark.verifies("GC-12")
 def test_every_status_is_documented(status):
     assert f"**{status}**" in DOCS
 
 
 @pytest.mark.parametrize("cmd", sorted(_commands()))
+@pytest.mark.verifies("GC-12")
 def test_every_command_is_documented(cmd):
     assert f"groundcase {cmd}" in DOCS
 
@@ -59,6 +63,7 @@ def test_every_command_is_documented(cmd):
 @pytest.mark.parametrize("concept", ["quote", "extra_roots", "--fail-on", "Mitigates", "IMPLEMENTED_IN",
                                      "ACCEPTANCE", "RATIONALE", "pytestmark", "Domain pack",
                                      "fingerprint", "Imported evidence", "Guardrail"])
+@pytest.mark.verifies("GC-12")
 def test_key_concepts_are_documented(concept):
     assert concept in DOCS
 
@@ -68,6 +73,7 @@ def _codes(tr):
     return {g.id.split("#")[0] for g in tr.gaps}
 
 
+@pytest.mark.verifies("GC-12")
 def test_the_tutorial_main_story_produces_what_the_tutorial_says(tmp_path):
     work = tmp_path / "gc-tutorial"
     shutil.copytree(TUTORIAL, work, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))
@@ -165,6 +171,7 @@ def test_the_braking_command_never_exceeds_the_payload_limit():
     assert tr.gaps == []
 
 
+@pytest.mark.verifies("GC-4", "GC-12")
 def test_the_main_story_holds_on_a_machine_fast_enough_to_make_every_record_in_one_second(
         tmp_path, monkeypatch):
     # Evidence IDs have one-second resolution; a fast CI runner once made two campaign
