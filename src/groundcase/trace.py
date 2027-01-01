@@ -11,7 +11,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from . import criteria, evidence, git
+from . import basis, criteria, evidence, git
 from .adapters import pytest_links, strictdoc
 from .config import Case
 from .model import Item, TestLink
@@ -202,6 +202,17 @@ def build(case: Case) -> Trace:
 
     def gap(code, severity, subject, message, refs=(), safety=False):
         gaps.append(Gap("", code, severity, subject, message, list(refs), safety))
+
+    # The rules first: a basis that differs from its lock means the rules changed unreviewed.
+    locked = basis.load(case)
+    if locked:
+        diff = basis.changes(locked, basis.snapshot(case, items))
+        if diff:
+            more = f" (+{len(diff) - 6} more)" if len(diff) > 6 else ""
+            gap("BASIS_CHANGED", "high", "basis",
+                f"the basis differs from {basis.LOCK_NAME} (locked {locked['locked_at']} by "
+                f"{locked['locked_by']['name']}): " + "; ".join(diff[:6]) + more
+                + "; review the change, then `groundcase lock`", [basis.LOCK_NAME], True)
 
     # Evidence integrity first: tampered evidence is not evidence.
     usable_test = test_rec

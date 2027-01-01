@@ -1088,6 +1088,26 @@ current: Groundcase counts a test's own file, its `conftest.py` and its requirem
 
   In GitHub Actions, the Groundcase action does this for you and puts the report on the run's
   page (see the README).
+- **Lock the rules.** A gate can be passed by weakening the rules instead of fixing the system,
+  and nothing in the trace changes: loosen SR-1's wet-floor criterion and SR-1 stays ✅.
+  `groundcase lock` fingerprints the rules (every field of every requirement, hazard and
+  assumption, `groundcase.toml`, and any files under `[basis] paths`, such as the simulator);
+  afterwards any difference is a high `BASIS_CHANGED` gap, so the gate fails until a person
+  reviews the change and locks again. Like `decide`, it runs only from a terminal.
+
+  ```bash
+  groundcase lock                          # answer y, your name, and why
+  sed -i 's#^stopbot / wet-\* / margin_min >= 0.2$#stopbot / wet-* / margin_min >= 0.0#' requirements/stopbot.sdoc
+  groundcase trace --all | grep BASIS
+  ```
+
+  ```
+  - **high** `BASIS_CHANGED:basis`: the basis differs from groundcase.lock (locked ... by <you>): SR-1 changed (ACCEPTANCE); review the change, then `groundcase lock`
+  ```
+
+  Put the criterion back (`>= 0.2`) and the gap goes. Commit `groundcase.lock`, so a change to
+  the rules shows up in review. To cover the simulator too, add `[basis]` with
+  `paths = ["stopbot/sim.py"]` to `groundcase.toml` and lock again.
 - **Machine-readable output.** `groundcase trace --json` gives the full graph for dashboards or
   your own checks.
 - **StrictDoc's own tools** still work on the requirements:

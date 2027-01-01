@@ -191,6 +191,21 @@ they work for any language.
 Tests also depend on files beyond their own: list shared helpers and data in `groundcase.toml`
 as `[system] test_support = [...]` (pytest's `conftest.py` files are found automatically).
 
+### Locked basis
+
+A gate can be passed by weakening the rules instead of fixing the system, and the trace alone
+won't show it: loosen a criterion and the requirement stays ✅. `groundcase lock` fingerprints
+the rules into `groundcase.lock`: every field of every requirement, hazard and assumption,
+`groundcase.toml`, and the files listed under `[basis] paths` (a simulator, say). From then on
+any difference is a high `BASIS_CHANGED` gap naming what changed (`SR-1 changed (ACCEPTANCE)`),
+so the gate fails until a person reviews the change and locks again. Commit the lock file, so
+a change to the rules shows up in review; like `decide`, `lock` runs only from a terminal.
+
+```toml
+[basis]
+paths = ["stopbot/sim.py"]     # files that are part of the rules, relative to the system root
+```
+
 ### Gaps
 
 | Code | Meaning |
@@ -201,6 +216,7 @@ as `[system] test_support = [...]` (pytest's `conftest.py` files are found autom
 | `FAILING` | a linked test failed, a criterion is violated (with the rows and values), or a recorded analysis or inspection found the requirement not met |
 | `MANUAL_EVIDENCE_REQUIRED` | an analysis or inspection is declared but not yet recorded (info) |
 | `UNVALIDATED_ASSUMPTION` | requirements rest on an assumption nobody has validated |
+| `BASIS_CHANGED` | the rules differ from the locked basis (`groundcase lock`) |
 | `STALE_EVIDENCE` | relevant files changed since the evidence was produced |
 | `UNCOMMITTED_EVIDENCE` | evidence came from uncommitted code, so it can't be reproduced from any commit |
 | `UNTRUSTED_PROVENANCE` | evidence was imported; the commit that produced it is unknown |
@@ -242,8 +258,8 @@ a case compliant with it.
 
 ## Guardrails on human records
 
-- `groundcase decide` and `groundcase record` refuse to run without an interactive terminal.
-- `.claude/settings.json` denies agents those two commands and direct writes to `decisions/` and `evidence/`.
+- `groundcase decide`, `groundcase record` and `groundcase lock` refuse to run without an interactive terminal.
+- `.claude/settings.json` denies agents those commands and direct writes to `decisions/`, `evidence/` and `groundcase.lock`.
 - Each decision pins its assessment by sha256, recorded analyses and inspections hash their
   attachments, and `groundcase check` reports any edit made afterwards.
 

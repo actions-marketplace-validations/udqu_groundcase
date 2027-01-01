@@ -12,9 +12,9 @@ groundcase trace
 Its hazards are the ways Groundcase could mislead its user into **false assurance**: outdated
 evidence reported as current, altered records accepted, unfounded agent claims accepted, human
 authority bypassed, or a hole in the evidence passing silently. Each system requirement
-mitigates one of them. GC-13 is verified by inspection, recorded by a person with
-`groundcase record GC-13 --file <report>`; until then it is an info gap, and the CI gate fails
-only on medium and above.
+mitigates one of them. GC-13 is verified by a test and by an inspection a person records with
+`groundcase record GC-13 --file <report>`; the inspection goes stale whenever the README
+changes, and has to be recorded again.
 
 Test-run evidence is not committed (CI regenerates it on every run); inspection records are.
 
@@ -57,6 +57,9 @@ requirements verified on the first run. Linking the tests exposed a missing requ
   it had to be recorded again. Correct, but costly for a file that changes often. Binding to a
   part of a file would fix it, at the price of language-specific anchors; for now, keep
   inspected statements in files that rarely change.
+  GC-13 is now verified by **Test and Inspection**: the test guards the wording on every push;
+  the inspection, re-recorded after README changes, judges whether the README as a whole still
+  says what GC-13 requires (a test cannot notice a misleading sentence added elsewhere).
 - **IMPLEMENTED_IN is coarse for cross-cutting behaviour.** GC-1 (staleness) lives in
   `trace.py` and `git.py` but also depends on `config.py`; listing every file makes most
   changes stale everything, listing too few misses some. Step 2's explicit dependencies may be

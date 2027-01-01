@@ -38,6 +38,7 @@ class Case:
     domain: str | None = None
     citation_roots: list[Path] = field(default_factory=list)   # extra folders findings may cite
     test_support: list[str] = field(default_factory=list)      # files every test may depend on
+    basis_paths: list[str] = field(default_factory=list)       # files the locked basis covers
 
     @property
     def own_paths(self) -> tuple[str, ...]:
@@ -99,6 +100,7 @@ def load_case(case_dir: Path | None = None) -> Case:
         sources=sysc.get("sources", ["src"]),
         tests=sysc.get("tests", ["tests"]),
         test_support=sysc.get("test_support", []),
+        basis_paths=raw.get("basis", {}).get("paths", []),
         requirement_paths=[(d / p).resolve() for p in req.get("paths", ["requirements"])],
         verify_command=ver.get("command"),
         verify_timeout_min=float(ver.get("timeout_minutes", 30)),

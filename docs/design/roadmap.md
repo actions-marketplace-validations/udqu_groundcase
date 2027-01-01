@@ -80,14 +80,17 @@ step); both are safety-related gaps naming SR-1 and SR-4. Editing `sim.py` flags
 SR-3's test, whose simulator use only `test_support` can declare. Measuring the floor and
 recording the inspection validates AS-1; AS-2 stays the honest open gap.
 
-### 3. Locked basis (about 1 day)
+### 3. Locked basis (done 2027-01-01)
 
 `groundcase lock` writes `groundcase.lock`: a fingerprint of the requirements, assumptions and
 any `[basis] paths` (such as the simulator). `trace --fail-on ...` also fails when the basis
 differs from the lock, naming what changed. The lock is a reviewable file in version control.
 The Action gains a matching input.
-**Done:** a builder that edits the simulator or softens a requirement fails the gate with
-"basis changed: stopbot/sim.py".
+**Done, as built:** `groundcase lock` (terminal only, denied to agents) fingerprints every field
+of every requirement, hazard and assumption, `groundcase.toml` and the `[basis] paths` files;
+the trace reports `BASIS_CHANGED` naming each difference ("SR-1 changed (ACCEPTANCE)",
+"stopbot/sim.py changed", "REQ-3 removed"). No separate Action input was needed: the gap is
+high, so the existing `fail-on` catches it. Whitespace and moving items don't count.
 
 ### 4. MCP server with roles (about 3 days)
 

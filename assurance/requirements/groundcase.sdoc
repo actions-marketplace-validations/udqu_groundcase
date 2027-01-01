@@ -55,6 +55,17 @@ A requirement, hazard or criterion with nothing real behind it is reported witho
 <<<
 SEVERITY: Hazardous
 
+[HAZARD]
+UID: GC-HZ-6
+TITLE: The rules loosened to pass the gate
+STATEMENT: >>>
+A requirement, criterion, verification method or the case configuration is weakened, or a requirement removed, and the gate passes without anyone reviewing the change.
+<<<
+SEVERITY: Hazardous
+RATIONALE: >>>
+The cheapest way for a coding agent to close gaps is to change the rules rather than the system.
+<<<
+
 [[/SECTION]]
 
 [[SECTION]]
@@ -180,16 +191,34 @@ RELATIONS:
   ROLE: Mitigates
 
 [REQUIREMENT]
+UID: GC-17
+TIER: System
+VERIFICATION: Test
+TITLE: A changed basis fails the gate
+STATEMENT: >>>
+Once the basis is locked, any difference from the lock (a requirement, hazard or assumption added, removed or changed in any field; the case configuration; a declared basis file) shall be a high-severity gap naming what changed, and whitespace-only edits or moving an item within its file shall not.
+<<<
+IMPLEMENTED_IN: >>>
+src/groundcase/basis.py
+src/groundcase/trace.py
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GC-HZ-6
+  ROLE: Mitigates
+
+[REQUIREMENT]
 UID: GC-7
 TIER: System
 VERIFICATION: Test
 TITLE: Only a person at a terminal records decisions and inspections
 STATEMENT: >>>
-Decisions, analyses and inspections shall be recorded only from an interactive terminal; from a script or an agent the command shall refuse and record nothing.
+Decisions, analyses, inspections and the locked basis shall be recorded only from an interactive terminal; from a script or an agent the command shall refuse and record nothing.
 <<<
 IMPLEMENTED_IN: >>>
 src/groundcase/assess.py
 src/groundcase/manual.py
+src/groundcase/basis.py
 <<<
 RELATIONS:
 - TYPE: Parent
@@ -309,7 +338,7 @@ A new user learns what the results mean from the tutorial; if it drifts from the
 [REQUIREMENT]
 UID: GC-13
 TIER: System
-VERIFICATION: Inspection
+VERIFICATION: Test, Inspection
 TITLE: No claim of certification
 STATEMENT: >>>
 The README and every assessment shall state that Groundcase prepares evidence and finds gaps, and does not certify, approve or release anything.

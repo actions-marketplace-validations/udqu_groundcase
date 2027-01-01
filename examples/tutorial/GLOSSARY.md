@@ -17,6 +17,7 @@ Every term, status, gap code and command, with where you meet it in the [tutoria
 | **Assumes** | The relation from a requirement to an assumption it rests on: `ROLE: Assumes`. Evidence for the requirement goes stale when the assumption is reworded or its bound code changes. | ch. 13 |
 | **BOUND_TO** | The files that embody an assumption (for example the simulator). A change there counts as a change to everything resting on the assumption. | ch. 13 |
 | **test_support** | `[system] test_support` in `groundcase.toml`: files every test depends on, beyond its own file, its `conftest.py` and its requirement's code. | ch. 13 |
+| **Locked basis** | `groundcase.lock`: a fingerprint of the rules (every field of every requirement, hazard and assumption, `groundcase.toml`, and the files under `[basis] paths`), made by a person with `groundcase lock`. Any difference is a `BASIS_CHANGED` gap. | ch. 14 |
 | **Tier** | `System` (what the whole system must do) or `Subsystem` (what a part must do, derived from a system requirement). | ch. 2 |
 | **Verification method** | How a requirement must be shown: **Test** and **Simulation** are checked automatically; **Analysis** and **Inspection** need a human record. | ch. 2, 3 |
 | **Acceptance criterion** | One line in `ACCEPTANCE`: `<campaign> / <row glob> / <metric> <op> <number>`. Every matching row must satisfy it. A glob matching no row is an error, never a pass. | ch. 2, 5, 11 |
@@ -90,6 +91,7 @@ Every term, status, gap code and command, with where you meet it in the [tutoria
 | `NO_IMPLEMENTATION_LINK` | A subsystem requirement without `IMPLEMENTED_IN` (info). | ch. 11 |
 | `MANUAL_EVIDENCE_REQUIRED` | An Analysis or Inspection not yet recorded with `groundcase record` (info). | ch. 3, 10 |
 | `UNVALIDATED_ASSUMPTION` | Requirements rest on an assumption that is not verified (medium when they are safety-related, else low). | ch. 13 |
+| `BASIS_CHANGED` | The rules differ from the locked basis: something was added, removed or changed (named field by field). Fails the gate until a person reviews it and locks again (high). | ch. 14 |
 
 ## Review and decision
 
@@ -124,6 +126,7 @@ Every term, status, gap code and command, with where you meet it in the [tutoria
 | `groundcase assess [--findings F...] [--title T] [--assume A]` | Freeze an assessment. | ch. 10 |
 | `groundcase record <REQ> --file F [--method M]` | Record a human-reviewed analysis or inspection, pass or fail (interactive only). | ch. 10 |
 | `groundcase decide <AS-id>` | Record a human decision (interactive only). | ch. 10 |
+| `groundcase lock` | Fingerprint the rules into `groundcase.lock` (interactive only). | ch. 14 |
 | `groundcase check` | Verify integrity of evidence, assessments and decisions. | ch. 10 |
 | `groundcase safety-case [--out F]` | Render the safety-case view. | ch. 8 |
 | `groundcase grammar <folder>` | Copy the StrictDoc grammar into a folder (also to update a case to a newer grammar). | ch. 13, 14 |
