@@ -215,12 +215,15 @@ version control, ideally with signed commits.
 
 ## Roadmap
 
-- Groundcase as the signal for a coding agent: pinned gate, mutation check, role permissions ([design note](https://github.com/udqu/groundcase/blob/main/docs/design/agent-loop.md)).
-- More requirement adapters: ReqIF import (DOORS, Polarion), Doorstop, plain YAML.
-- More test adapters: ctest/gtest and ROS 2 `launch_testing` through JUnit XML.
-- Skills: `safety-review`, `release-readiness` (an evidence summary, never a go/no-go).
-- Automotive domain pack (ISO 26262, ISO 21448, UL 4600) with a small example case.
-- First PyPI release (the workflow is ready; see [docs/releasing.md](https://github.com/udqu/groundcase/blob/main/docs/releasing.md)).
+Next: Groundcase as the signal a coding agent works against, made hard to game
+([roadmap](https://github.com/udqu/groundcase/blob/main/docs/design/roadmap.md)).
+
+- **0.2, what the evidence rests on:** Groundcase's own case; assumptions with dependency staleness; a locked basis for the gate.
+- **0.3, agents you can audit and measure:** an MCP server with enforced roles; agent execution records; a benchmark of the skills on stopbot.
+- **0.4, the loop:** a mutation check; reviewer findings that block the gate; a build-to-requirements skill and demo.
+
+Later: more requirement adapters (ReqIF, Doorstop), more test adapters (ctest/gtest, ROS 2
+`launch_testing`), more domain packs.
 
 ## Licence
 
