@@ -1,0 +1,65 @@
+{
+  "schema": "groundcase/evidence/v1",
+  "id": "EV-20270101T180333Z-inspection-GC-13",
+  "kind": "manual",
+  "campaign": null,
+  "created": "2027-01-01T18:03:33.095719+00:00",
+  "provenance": "recorded",
+  "system": {
+    "name": "groundcase",
+    "commit": "964a1be10bdc1b08a934ccd977cb94de6fc0dcb8",
+    "dirty_paths": [],
+    "dirty_sha256": {},
+    "vcs": "git"
+  },
+  "command": null,
+  "exit_code": null,
+  "duration_s": null,
+  "environment": {
+    "python": "3.11.2",
+    "platform": "Linux-7.0.14-linuxkit-x86_64-with-glibc2.36",
+    "groundcase": "0.1.0"
+  },
+  "requirements_fingerprint": "c309c7cb08a02f97bce2c24a578021bc16cd4e4f4d8134a3283fa1fc88295720",
+  "items_sha256": {
+    "GC-HZ-1": "1b9afd30f87da20e208b65edbb4ea79d492b92c614248b2270d93d76140a2259",
+    "GC-HZ-2": "ededf2e67778f2863b141af1c097edb95d429fb1865bd3fd6564291b8e3537e4",
+    "GC-HZ-3": "5768a895eb82c7fb5c2c5e0f4713965a8524587ccfd9e940b26772de42a7528e",
+    "GC-HZ-4": "6cc3acaf66998c55cea9c855650cd5ac221fb94fb23678e50d6fb00374d4cafe",
+    "GC-HZ-5": "a014de9cc3cd5d26741182ffec99bff25114152d0d440d23bfee19d303a78a28",
+    "GC-1": "0804cace313c1f147e8e05d6be69e05f20179904ed4e5a7bf12cc56a14e55f26",
+    "GC-2": "384f4e506728d44ca1622825f61bb9f8448a206c852e55b62c368a1983ba73b3",
+    "GC-15": "6d90b2dc5cba24441e5a111ba9a6c2d75dedeb9095e34408b2062389d4dc5ea8",
+    "GC-3": "c8d792b238789b47bd64f538f59168f0e61bd1a5dd39121fbbd48677a5998604",
+    "GC-4": "7ebd5ddb05ac7d9c5d70d997534c27b75f85a69aa0618cbf66fe420e43f0cfc5",
+    "GC-5": "2ad91f7cef25648b79d94f76b59171dbd085216ac531e33627dc6826492375c0",
+    "GC-6": "46e74c31b5df594ba51ccf698aeec2ec6c2610b7d6fddd671bc3cd4916cbf735",
+    "GC-7": "8387bc47b3ec92fce884a9d6cfe8c9e1b31e1e34596dba1a001c99f03c33c670",
+    "GC-8": "f76a1410159e6eff6e11575657ac1d1535f516b107aab3dfc9d6cfff3cc9f059",
+    "GC-16": "02c7387d6acfac2e1eca1c8dd9d174e35755c1c8840471786438736441a1e8a0",
+    "GC-9": "fee260fb7535cd35933b5c116f8c7690e56d244eae967fdfd0fb611f5634c28b",
+    "GC-14": "2cf0f45b464f2d97f5556759677198f6d917fd8c48e59fecfdc10474f1cdbcfc",
+    "GC-10": "9457813fcaa8ed66a682c8288a9fe47a8c5e3c7f862ae3364f62e8957ff55248",
+    "GC-11": "87871b5bc1d2cc3e35c6db2c6b2aa82b4ece8f90cf747a4d00c7fe3d92e1babd",
+    "GC-12": "5b54dfafa5b3be7eb1422d76e287aa1fb3128ca8873dc2def0030bb39cd35273",
+    "GC-13": "4ae23d780ec11a396ad1bcf343cc067133ed06ad50aaf0f3a9db82f61e4296db"
+  },
+  "raw": [
+    {
+      "path": "raw/EV-20270101T180333Z-inspection-GC-13/inspection-gc13.md",
+      "sha256": "e9bafa0ec597abbc6f23e2b5bb4280a234d1d398f5fe7a58adbebaa066052c4e"
+    }
+  ],
+  "results": {
+    "outcome": "pass"
+  },
+  "subject": "GC-13",
+  "method": "Inspection",
+  "subject_sha256": "4ae23d780ec11a396ad1bcf343cc067133ed06ad50aaf0f3a9db82f61e4296db",
+  "summary": "README and every assessment state that Groundcase does not certify anything.",
+  "recorded_by": {
+    "name": "Utku Eren",
+    "role": "maintainer",
+    "os_user": "node"
+  }
+}
