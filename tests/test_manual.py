@@ -32,6 +32,7 @@ def _methods(tr, uid):
     return next(s.methods for s in tr.statuses if s.uid == uid)
 
 
+@pytest.mark.verifies("GC-8")
 def test_an_unrecorded_inspection_is_a_reminder_that_says_how_to_record_it(mini):
     _inspected(mini)
     evidence.run_tests(mini)
@@ -53,6 +54,7 @@ def test_a_passing_inspection_closes_the_reminder_and_is_used_as_evidence(mini, 
     assert rec.stem in tr.evidence_used
 
 
+@pytest.mark.verifies("GC-14")
 def test_a_failed_inspection_fails_the_requirement(mini, tmp_path):
     _inspected(mini)
     evidence.run_tests(mini)
@@ -63,6 +65,7 @@ def test_a_failed_inspection_fails_the_requirement(mini, tmp_path):
     assert failing.severity == "high" and "A. Reviewer" in failing.message
 
 
+@pytest.mark.verifies("GC-1")
 def test_an_inspection_goes_stale_when_the_code_changes(mini, tmp_path):
     _inspected(mini)
     _record(mini, tmp_path)
@@ -74,6 +77,7 @@ def test_an_inspection_goes_stale_when_the_code_changes(mini, tmp_path):
     assert "src/brake.py" in stale.message
 
 
+@pytest.mark.verifies("GC-2")
 def test_an_inspection_goes_stale_when_the_requirement_is_reworded(mini, tmp_path):
     _inspected(mini)
     _record(mini, tmp_path, statement="The brake shall saturate at 2.0.")   # reviewed other wording
@@ -82,12 +86,14 @@ def test_an_inspection_goes_stale_when_the_requirement_is_reworded(mini, tmp_pat
     assert "statement changed" in stale.message
 
 
+@pytest.mark.verifies("GC-2")
 def test_whitespace_changes_in_the_statement_do_not_make_it_stale(mini, tmp_path):
     _inspected(mini)
     _record(mini, tmp_path, statement="  The brake shall\nsaturate at 1.0. ")
     assert "STALE_EVIDENCE" not in gap_codes(build(mini), "REQ-2")
 
 
+@pytest.mark.verifies("GC-5")
 def test_a_tampered_attachment_is_detected_and_the_inspection_not_used(mini, tmp_path):
     _inspected(mini)
     rec = _record(mini, tmp_path)
@@ -111,6 +117,7 @@ def test_a_requirement_verified_only_by_inspection_becomes_verified(mini, tmp_pa
     assert status(build(mini), "REQ-2") == "verified"
 
 
+@pytest.mark.verifies("GC-8")
 def test_an_inspection_of_a_method_the_requirement_does_not_declare_is_flagged(mini, tmp_path):
     _record(mini, tmp_path)                                  # REQ-2 declares only Test
     tr = build(mini)
@@ -146,6 +153,7 @@ def test_incomplete_records_are_refused(mini, tmp_path, kwargs, err):
         evidence.record_manual(mini, **args)
 
 
+@pytest.mark.verifies("GC-5")
 def test_the_assessment_pins_the_inspection(mini, tmp_path):
     _inspected(mini)
     evidence.run_tests(mini)
@@ -157,6 +165,7 @@ def test_the_assessment_pins_the_inspection(mini, tmp_path):
     assert assess.check(mini) == []
 
 
+@pytest.mark.verifies("GC-7")
 def test_inspections_cannot_be_recorded_without_a_terminal(mini, tmp_path):
     _inspected(mini)
     report = tmp_path / "r.md"
@@ -168,6 +177,7 @@ def test_inspections_cannot_be_recorded_without_a_terminal(mini, tmp_path):
     assert not list(mini.evidence_dir.glob("EV-*inspection*")) if mini.evidence_dir.exists() else True
 
 
+@pytest.mark.verifies("GC-4")
 def test_records_made_within_one_second_keep_their_order(mini, tmp_path, monkeypatch):
     from datetime import datetime, timezone
     frozen = datetime(2026, 12, 25, 12, 0, 0, tzinfo=timezone.utc)

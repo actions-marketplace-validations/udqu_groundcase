@@ -73,3 +73,24 @@ jobs:
         run: |
           test "$HIGH" -gt 0
           python -c 'import json,sys; assert json.load(open(sys.argv[1]))["evidence_used"], "no evidence"' "$JSON"
+
+  assurance:
+    name: assurance (Groundcase's own case)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0          # staleness checks need history
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -e ".[test]"
+      # Groundcase gates itself: run its own tests as evidence, then fail on medium gaps.
+      # GC-13 is an inspection (info until a person records it), so it does not fail the gate.
+      - uses: ./
+        with:
+          case: assurance
+          verify: "true"
+          fail-on: medium
+          python-version: ""      # use the Python set up above, where the tests' dependencies are

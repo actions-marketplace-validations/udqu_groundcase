@@ -4,5 +4,5 @@ graft examples/tutorial
 graft docs
 graft domains
 graft skills
-include action.yml CONTRIBUTING.md
+include action.yml CONTRIBUTING.md CHANGELOG.md
 global-exclude __pycache__ *.py[cod] .pytest_cache

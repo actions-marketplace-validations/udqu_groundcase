@@ -13,6 +13,11 @@ Every term, status, gap code and command, with where you meet it in the [tutoria
 | **Sources** | Folders of the system's code (`sources = [...]`). Any change in them makes campaign evidence stale. | ch. 2, 6 |
 | **Requirement** | A `[REQUIREMENT]` in a StrictDoc `.sdoc` file: a UID, tier, verification methods, title and statement, optionally acceptance criteria, `IMPLEMENTED_IN`, rationale and relations. | ch. 2 |
 | **Hazard** | A `[HAZARD]`: something the system could do that leads to harm, with a severity (Catastrophic, Hazardous, Major, Minor). | ch. 2 |
+| **Assumption** | An `[ASSUMPTION]`: something taken as given that requirements rest on (a floor's friction, how fast the brakes act). Optionally bound to the code that embodies it, and validated by any verification method. | ch. 13 |
+| **Assumes** | The relation from a requirement to an assumption it rests on: `ROLE: Assumes`. Evidence for the requirement goes stale when the assumption is reworded or its bound code changes. | ch. 13 |
+| **BOUND_TO** | The files that embody an assumption (for example the simulator). A change there counts as a change to everything resting on the assumption. | ch. 13 |
+| **test_support** | `[system] test_support` in `groundcase.toml`: files every test depends on, beyond its own file, its `conftest.py` and its requirement's code. | ch. 13 |
+| **Locked basis** | `groundcase.lock`: a fingerprint of the rules (every field of every requirement, hazard and assumption, `groundcase.toml`, and the files under `[basis] paths`), made by a person with `groundcase lock`. Any difference is a `BASIS_CHANGED` gap. | ch. 14 |
 | **Tier** | `System` (what the whole system must do) or `Subsystem` (what a part must do, derived from a system requirement). | ch. 2 |
 | **Verification method** | How a requirement must be shown: **Test** and **Simulation** are checked automatically; **Analysis** and **Inspection** need a human record. | ch. 2, 3 |
 | **Acceptance criterion** | One line in `ACCEPTANCE`: `<campaign> / <row glob> / <metric> <op> <number>`. Every matching row must satisfy it. A glob matching no row is an error, never a pass. | ch. 2, 5, 11 |
@@ -24,7 +29,7 @@ Every term, status, gap code and command, with where you meet it in the [tutoria
 | **verifies marker** | `@pytest.mark.verifies("ID", ...)` on a test function or class, or `pytestmark = pytest.mark.verifies(...)` for a whole module. Read statically, without running tests. | ch. 4 |
 | **Unlinked test** | A test with no `verifies` marker. Listed in the trace; not an error. | ch. 3 |
 | **Campaign** | A simulation or evaluation command configured in `groundcase.toml` that writes JSON shaped `{row: {metric: value}}`. | ch. 2, 5 |
-| **Operating envelope** | The conditions requirements hold under, stated once in the requirements rather than implied by the test suite. | ch. 13 |
+| **Operating envelope** | The conditions requirements hold under, stated once in the requirements rather than implied by the test suite. | ch. 14 |
 
 ## Evidence
 
@@ -58,6 +63,7 @@ Every term, status, gap code and command, with where you meet it in the [tutoria
 | **failing** ❌ | A linked test failed or an acceptance criterion is violated. | ch. 5 |
 | **unverified** ⬜ | No method has passing evidence. | ch. 3 |
 | **manual** 📝 | Only Analysis or Inspection, and none recorded yet. | ch. 3 |
+| **assumed** 💭 | An assumption no one has validated: it has no verification method. | ch. 13 |
 
 **Method states** (per method of a requirement): `pass`, `weak`, `fail`, `not-run`, `missing`
 (no test or criterion at all), `manual`.
@@ -84,6 +90,8 @@ Every term, status, gap code and command, with where you meet it in the [tutoria
 | `METHOD_UNDECLARED` | Tests or criteria exist for a method that VERIFICATION doesn't list. | ch. 11 |
 | `NO_IMPLEMENTATION_LINK` | A subsystem requirement without `IMPLEMENTED_IN` (info). | ch. 11 |
 | `MANUAL_EVIDENCE_REQUIRED` | An Analysis or Inspection not yet recorded with `groundcase record` (info). | ch. 3, 10 |
+| `UNVALIDATED_ASSUMPTION` | Requirements rest on an assumption that is not verified (medium when they are safety-related, else low). | ch. 13 |
+| `BASIS_CHANGED` | The rules differ from the locked basis: something was added, removed or changed (named field by field). Fails the gate until a person reviews it and locks again (high). | ch. 14 |
 
 ## Review and decision
 
@@ -102,7 +110,7 @@ Every term, status, gap code and command, with where you meet it in the [tutoria
 | **Integrity check** | `groundcase check`: raw evidence matches its hashes, assessments match their evidence, decisions match their assessments. | ch. 10, 11 |
 | **Guardrail** | The decision protections (terminal-only, agent permissions, hash pinning). They prevent accidents, not determined misuse; version-control review is the real control. | ch. 10 |
 | **Safety-case view** | `groundcase safety-case`: hazards → mitigating requirements → derived requirements → evidence, as a Mermaid diagram coloured by computed status. | ch. 8 |
-| **CI gate** | `groundcase trace --fail-on <severity>`: exit 1 when any gap is at least that severe. | ch. 13 |
+| **CI gate** | `groundcase trace --fail-on <severity>`: exit 1 when any gap is at least that severe. | ch. 14 |
 
 ## Commands
 
@@ -113,11 +121,12 @@ Every term, status, gap code and command, with where you meet it in the [tutoria
 | `groundcase trace [--json] [--all] [--out F] [--fail-on S]` | Build the trace and report statuses and gaps. | ch. 3 |
 | `groundcase show <ID>` | One requirement or hazard: links, tests, criteria, values, gaps. | ch. 3 |
 | `groundcase verify [-- args]` | Run the system's tests and record evidence. | ch. 5 |
-| `groundcase campaign run\|import\|list` | Run or import a campaign and record evidence; list campaigns. | ch. 5, 11, 13 |
+| `groundcase campaign run\|import\|list` | Run or import a campaign and record evidence; list campaigns. | ch. 5, 11, 13, 14 |
 | `groundcase findings validate <file>` | Check a findings file's schema and every citation. | ch. 9 |
 | `groundcase assess [--findings F...] [--title T] [--assume A]` | Freeze an assessment. | ch. 10 |
 | `groundcase record <REQ> --file F [--method M]` | Record a human-reviewed analysis or inspection, pass or fail (interactive only). | ch. 10 |
 | `groundcase decide <AS-id>` | Record a human decision (interactive only). | ch. 10 |
+| `groundcase lock` | Fingerprint the rules into `groundcase.lock` (interactive only). | ch. 14 |
 | `groundcase check` | Verify integrity of evidence, assessments and decisions. | ch. 10 |
 | `groundcase safety-case [--out F]` | Render the safety-case view. | ch. 8 |
-| `groundcase grammar <folder>` | Copy the StrictDoc grammar into a folder. | ch. 13 |
+| `groundcase grammar <folder>` | Copy the StrictDoc grammar into a folder (also to update a case to a newer grammar). | ch. 13, 14 |

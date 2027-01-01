@@ -147,6 +147,17 @@ def cmd_record(a) -> int:
     return 0
 
 
+def cmd_lock(a) -> int:
+    from . import basis
+    from .adapters import strictdoc as sd
+    case = load_case(a.case)
+    items = sd.load_items(case.requirement_paths, case.dir / ".groundcase-cache")
+    p = basis.lock_interactive(case, items)
+    if p:
+        print(f"wrote {p}")
+    return 0
+
+
 def cmd_check(a) -> int:
     case = load_case(a.case)
     problems = assess.check(case)
@@ -249,6 +260,9 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--file", action="append", required=True,
                    help="the report, checklist or analysis (repeatable)")
     s.set_defaults(fn=cmd_record)
+
+    s = sub.add_parser("lock", help="fingerprint the rules the gate holds the system to (interactive only)")
+    s.set_defaults(fn=cmd_lock)
 
     s = sub.add_parser("check", help="verify integrity of evidence, assessments, decisions")
     s.set_defaults(fn=cmd_check)

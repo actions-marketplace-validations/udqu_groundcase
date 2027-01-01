@@ -43,6 +43,8 @@
     "duration_s": {"type": ["number", "null"]},
     "environment": {"type": "object", "required": ["groundcase"]},
     "requirements_fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "items_sha256": {"type": "object", "additionalProperties": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+                     "description": "wording hash of every requirement, hazard and assumption when the evidence was made"},
     "raw": {
       "type": "array",
       "items": {"type": "object", "required": ["path", "sha256"],

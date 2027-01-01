@@ -4,7 +4,7 @@ from __future__ import annotations
 from .trace import Trace
 
 ICON = {"verified": "✅", "weak": "🟡", "partial": "🟠", "failing": "❌",
-        "unverified": "⬜", "manual": "📝"}
+        "unverified": "⬜", "manual": "📝", "assumed": "💭"}
 METHOD_ABBR = {"Test": "T", "Simulation": "S", "Analysis": "A", "Inspection": "I"}
 
 
@@ -20,6 +20,8 @@ def markdown(tr: Trace, max_gaps: int | None = None) -> str:
     out.append(f"- Requirements fingerprint: `{tr.requirements_fingerprint[:12]}`")
     out.append(f"- Evidence used: {', '.join(f'`{e}`' for e in tr.evidence_used) or 'none'}")
     out.append(f"- {s['requirements']} requirements, {s['hazards']} hazards, "
+               + (f"{s['assumptions']} assumptions, " if s.get("assumptions") else "")
+               + 
                f"{s['tests_linked']}/{s['tests']} tests linked to a requirement")
     st = s["by_status"]
     out.append("- Status: " + ", ".join(f"{ICON[k]} {k} {st[k]}" for k in ICON if st.get(k)))

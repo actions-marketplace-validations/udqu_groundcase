@@ -14,7 +14,7 @@ it tells you, deterministically, where the chain breaks. Agent skills work on to
 graph to find what a machine can't: a test that doesn't really check what the requirement
 says, a threshold with no stated conditions, a scenario nobody has run.
 
-Agents prepare evidence and find gaps. **They never certify, approve or release anything.**
+Groundcase and its agents prepare evidence and find gaps. **They never certify, approve or release anything.**
 Decisions, analyses and inspections are recorded only by a person, from an interactive terminal.
 
 > Status: early (v0.1). The core is domain-neutral; domain knowledge lives in packs.
@@ -86,7 +86,8 @@ jobs:
         with:
           case: assurance         # folder holding groundcase.toml
           fail-on: high           # high | medium | low | info | none (report only)
-          verify: "false"         # "true" runs the system's tests first (install its dependencies before)
+          verify: "false"         # "true" runs the system's tests first: set up Python and install the
+                                  # test dependencies in earlier steps, and set python-version: "" here
 ```
 
 Outputs: `high`, `medium`, `low` and `info` (gap counts), `report` (Markdown) and `json`
@@ -155,6 +156,56 @@ Design campaign rows around the conditions your requirements name. If a campaign
 scenarios into one row per mode, no criterion can target a single scenario ("stopping
 on a wet floor"); give such conditions their own rows or their own campaign.
 
+### Assumptions
+
+Evidence rests on things nobody tests: a floor's friction, how fast the brakes act, whether
+the simulator is realistic. Write them down as assumptions, and say which requirements rest on
+them:
+
+```
+[ASSUMPTION]
+UID: AS-1
+TITLE: Wet floor friction
+STATEMENT: >>>
+On the wettest floor the robot operates on, tyre-floor friction is at least 0.15.
+<<<
+BOUND_TO: >>>
+stopbot/sim.py
+<<<
+
+[REQUIREMENT]
+UID: SR-4
+...
+RELATIONS:
+- TYPE: Parent
+  VALUE: AS-1
+  ROLE: Assumes
+```
+
+An assumption nobody has validated is a gap (`UNVALIDATED_ASSUMPTION`) that names what rests
+on it. It can be validated like a requirement: tests, criteria, or a recorded inspection.
+Evidence for a requirement goes stale when an assumption it rests on is reworded, or when the
+code it is `BOUND_TO` changes, and the report names the assumption. Bindings are by file, so
+they work for any language.
+
+Tests also depend on files beyond their own: list shared helpers and data in `groundcase.toml`
+as `[system] test_support = [...]` (pytest's `conftest.py` files are found automatically).
+
+### Locked basis
+
+A gate can be passed by weakening the rules instead of fixing the system, and the trace alone
+won't show it: loosen a criterion and the requirement stays ✅. `groundcase lock` fingerprints
+the rules into `groundcase.lock`: every field of every requirement, hazard and assumption,
+`groundcase.toml`, and the files listed under `[basis] paths` (a simulator, say). From then on
+any difference is a high `BASIS_CHANGED` gap naming what changed (`SR-1 changed (ACCEPTANCE)`),
+so the gate fails until a person reviews the change and locks again. Commit the lock file, so
+a change to the rules shows up in review; like `decide`, `lock` runs only from a terminal.
+
+```toml
+[basis]
+paths = ["stopbot/sim.py"]     # files that are part of the rules, relative to the system root
+```
+
 ### Gaps
 
 | Code | Meaning |
@@ -164,6 +215,8 @@ on a wet floor"); give such conditions their own rows or their own campaign.
 | `NOT_RUN` | links exist but no evidence covers them |
 | `FAILING` | a linked test failed, a criterion is violated (with the rows and values), or a recorded analysis or inspection found the requirement not met |
 | `MANUAL_EVIDENCE_REQUIRED` | an analysis or inspection is declared but not yet recorded (info) |
+| `UNVALIDATED_ASSUMPTION` | requirements rest on an assumption nobody has validated |
+| `BASIS_CHANGED` | the rules differ from the locked basis (`groundcase lock`) |
 | `STALE_EVIDENCE` | relevant files changed since the evidence was produced |
 | `UNCOMMITTED_EVIDENCE` | evidence came from uncommitted code, so it can't be reproduced from any commit |
 | `UNTRUSTED_PROVENANCE` | evidence was imported; the commit that produced it is unknown |
@@ -205,8 +258,8 @@ a case compliant with it.
 
 ## Guardrails on human records
 
-- `groundcase decide` and `groundcase record` refuse to run without an interactive terminal.
-- `.claude/settings.json` denies agents those two commands and direct writes to `decisions/` and `evidence/`.
+- `groundcase decide`, `groundcase record` and `groundcase lock` refuse to run without an interactive terminal.
+- `.claude/settings.json` denies agents those commands and direct writes to `decisions/`, `evidence/` and `groundcase.lock`.
 - Each decision pins its assessment by sha256, recorded analyses and inspections hash their
   attachments, and `groundcase check` reports any edit made afterwards.
 
@@ -215,12 +268,15 @@ version control, ideally with signed commits.
 
 ## Roadmap
 
-- Groundcase as the signal for a coding agent: pinned gate, mutation check, role permissions ([design note](https://github.com/udqu/groundcase/blob/main/docs/design/agent-loop.md)).
-- More requirement adapters: ReqIF import (DOORS, Polarion), Doorstop, plain YAML.
-- More test adapters: ctest/gtest and ROS 2 `launch_testing` through JUnit XML.
-- Skills: `safety-review`, `release-readiness` (an evidence summary, never a go/no-go).
-- Automotive domain pack (ISO 26262, ISO 21448, UL 4600) with a small example case.
-- First PyPI release (the workflow is ready; see [docs/releasing.md](https://github.com/udqu/groundcase/blob/main/docs/releasing.md)).
+Next: Groundcase as the signal a coding agent works against, made hard to game
+([roadmap](https://github.com/udqu/groundcase/blob/main/docs/design/roadmap.md)).
+
+- **0.2, what the evidence rests on:** Groundcase's own case; assumptions with dependency staleness; a locked basis for the gate.
+- **0.3, agents you can audit and measure:** an MCP server with enforced roles; agent execution records; a benchmark of the skills on stopbot.
+- **0.4, the loop:** a mutation check; reviewer findings that block the gate; a build-to-requirements skill and demo.
+
+Later: more requirement adapters (ReqIF, Doorstop), more test adapters (ctest/gtest, ROS 2
+`launch_testing`), more domain packs.
 
 ## Licence
 

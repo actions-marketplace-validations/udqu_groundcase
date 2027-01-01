@@ -1,0 +1,29 @@
+# Groundcase case for groundcase.
+# Paths are relative to this folder.
+
+[system]
+name = "groundcase"
+root = ".."            # the repository being assessed
+sources = ["src"]          # source folders: changes here make simulation evidence stale
+tests = ["tests"]          # where tests carry @pytest.mark.verifies("REQ-ID") markers
+
+[requirements]
+paths = ["requirements"]   # StrictDoc .sdoc files
+
+[verify]
+# Run from the system root; Groundcase adds --junitxml itself.
+command = "python -m pytest -q -p no:cacheprovider"
+timeout_minutes = 30
+
+# A campaign runs a simulation or evaluation that writes a JSON result shaped
+# {row: {metric: value}}. {out} is the folder Groundcase gives it.
+# Requirements check it with ACCEPTANCE lines: <campaign> / <row glob> / <metric> <op> <number>
+#
+# [campaigns.sim]
+# command = "python -m mysim --out {out}"
+# output = "results.json"
+# estimate_minutes = 5
+
+# Let findings cite files outside the system and this folder (e.g. a domain pack):
+# [citations]
+# extra_roots = ["../shared"]

@@ -102,15 +102,16 @@ def load_items(paths: list[Path], cache_dir: Path) -> list[Item]:
     for doc in data.get("DOCUMENTS", []):
         for n in _walk(doc.get("NODES", [])):
             kind = n.get("_NODE_TYPE")
-            if kind not in ("REQUIREMENT", "HAZARD") or "UID" not in n:
+            if kind not in ("REQUIREMENT", "HAZARD", "ASSUMPTION") or "UID" not in n:
                 continue
             uid = n["UID"]
             src, line = where.get(uid, (paths[0], None))
-            parents, mitigates = [], []
+            parents, mitigates, assumes = [], [], []
             for rel in n.get("RELATIONS", []):
                 if rel.get("TYPE") != "Parent":
                     continue
-                (mitigates if rel.get("ROLE") == "Mitigates" else parents).append(rel["VALUE"])
+                role = rel.get("ROLE")
+                (mitigates if role == "Mitigates" else assumes if role == "Assumes" else parents).append(rel["VALUE"])
             items.append(Item(
                 uid=uid, kind=kind, title=n.get("TITLE", ""),
                 statement=(n.get("STATEMENT") or "").strip(), source=src, line=line,
@@ -118,7 +119,8 @@ def load_items(paths: list[Path], cache_dir: Path) -> list[Item]:
                 methods=[m.strip() for m in (n.get("VERIFICATION") or "").split(",") if m.strip()],
                 acceptance=_lines(n.get("ACCEPTANCE")),
                 implemented_in=_lines(n.get("IMPLEMENTED_IN")),
-                parents=parents, mitigates=mitigates,
+                parents=parents, mitigates=mitigates, assumes=assumes,
+                bound_to=_lines(n.get("BOUND_TO")),
                 rationale=(n.get("RATIONALE") or "").strip() or None,
             ))
     return items

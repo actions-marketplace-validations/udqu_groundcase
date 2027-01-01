@@ -18,7 +18,9 @@ inputs:
       commit. Install the system's own dependencies in an earlier step.
     default: "false"
   python-version:
-    description: Python to set up for Groundcase (3.11 or later). Leave empty to use the Python already on PATH.
+    description: >-
+      Python to set up for Groundcase (3.11 or later). Set it to an empty string to use the Python
+      already on PATH; do that with verify "true", so the tests run where their dependencies are installed.
     default: "3.12"
 
 outputs:

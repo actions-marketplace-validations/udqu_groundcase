@@ -11,7 +11,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from . import criteria, evidence, git
+from . import basis, criteria, evidence, git
 from .adapters import pytest_links, strictdoc
 from .config import Case
 from .model import Item, TestLink
@@ -39,7 +39,7 @@ class ReqStatus:
     title: str
     tier: str | None
     safety_related: bool
-    status: str                       # verified|weak|partial|failing|unverified|manual
+    status: str                       # verified|weak|partial|failing|unverified|manual|assumed
     methods: dict[str, str]           # method -> PASS/WEAK/FAIL/NOT_RUN/MISSING/MANUAL
     tests: list[str]
     criteria: list[dict]              # {"text", "passed", "detail"}
@@ -69,7 +69,8 @@ class Trace:
         for g in self.gaps:
             by_sev[g.severity] += 1
         return {
-            "requirements": len(self.statuses),
+            "requirements": sum(i.kind == "REQUIREMENT" for i in self.items),
+            "assumptions": sum(i.kind == "ASSUMPTION" for i in self.items),
             "hazards": sum(i.kind == "HAZARD" for i in self.items),
             "by_status": dict(by_status),
             "gaps_by_severity": {k: by_sev.get(k, 0) for k in SEVERITY_ORDER},
@@ -94,6 +95,29 @@ class Trace:
 
 def _strip_symbol(p: str) -> str:
     return p.split("::", 1)[0].strip()
+
+
+def _label(path: str, labels: dict[str, str] | None) -> str:
+    for k, v in (labels or {}).items():
+        if path == k or path.startswith(k.rstrip('/') + '/'):
+            return f"{path} (bound to {v})"
+    return path
+
+
+def _conftests(root: Path, test_files: list[str]) -> set[str]:
+    """The conftest.py files pytest loads for these tests: in each test's folder and every
+    folder above it, up to the system root. Their fixtures shape what the tests check."""
+    found = set()
+    for f in test_files:
+        d = Path(f).parent
+        while True:
+            c = d / "conftest.py"
+            if (root / c).is_file():
+                found.add(c.as_posix())
+            if d == Path("."):
+                break
+            d = d.parent
+    return found
 
 
 def _touches(changed: list[str], paths: list[str]) -> list[str]:
@@ -125,17 +149,20 @@ class _Freshness:
         if not commit:
             return None
         if commit not in self._changed:
-            self._changed[commit] = git.changed_since(self.root, commit)
+            self._changed[commit] = git.changed_since(self.root, commit, self.case.own_paths)
         return self._changed[commit]
 
-    def staleness(self, rec: dict, paths: list[str]) -> str | None:
-        """Why the evidence no longer represents ``paths``, or None if it still does."""
+    def staleness(self, rec: dict, paths: list[str], labels: dict[str, str] | None = None) -> str | None:
+        """Why the evidence no longer represents ``paths``, or None if it still does.
+
+        ``labels`` names where a path came from (the assumption it is bound to), for the message.
+        """
         if rec["provenance"] == "imported":
             if not self.is_repo:
                 return "imported evidence and the system is not under version control"
             when = datetime.fromisoformat(rec["produced_at"])
             later = git.commits_touching_since(self.root, when, paths)
-            dirty = _touches(git.dirty_paths(self.root), paths)
+            dirty = _touches(git.dirty_paths(self.root, self.case.own_paths), paths)
             if later or dirty:
                 parts = []
                 if later:
@@ -158,7 +185,7 @@ class _Freshness:
                if not (f in at_run and at_run[f] == evidence.file_sha256(self.root / f))]
         if hit:
             more = f" (+{len(hit) - 4} more)" if len(hit) > 4 else ""
-            return "changed since it ran: " + ", ".join(hit[:4]) + more
+            return "changed since it ran: " + ", ".join(_label(h, labels) for h in hit[:4]) + more
         return None
 
 
@@ -175,6 +202,17 @@ def build(case: Case) -> Trace:
 
     def gap(code, severity, subject, message, refs=(), safety=False):
         gaps.append(Gap("", code, severity, subject, message, list(refs), safety))
+
+    # The rules first: a basis that differs from its lock means the rules changed unreviewed.
+    locked = basis.load(case)
+    if locked:
+        diff = basis.changes(locked, basis.snapshot(case, items))
+        if diff:
+            more = f" (+{len(diff) - 6} more)" if len(diff) > 6 else ""
+            gap("BASIS_CHANGED", "high", "basis",
+                f"the basis differs from {basis.LOCK_NAME} (locked {locked['locked_at']} by "
+                f"{locked['locked_by']['name']}): " + "; ".join(diff[:6]) + more
+                + "; review the change, then `groundcase lock`", [basis.LOCK_NAME], True)
 
     # Evidence integrity first: tampered evidence is not evidence.
     usable_test = test_rec
@@ -198,7 +236,14 @@ def build(case: Case) -> Trace:
         for p in i.parents + i.mitigates:
             children[p].append(i.uid)
 
+    assumed_by: dict[str, list[str]] = defaultdict(list)
+    for i in items:
+        for a in i.assumes:
+            assumed_by[a].append(i.uid)
+
     def safety_related(uid: str) -> bool:
+        if uid in by_uid and by_uid[uid].kind == "ASSUMPTION":
+            return any(safety_related(r) for r in assumed_by[uid])
         seen, stack = set(), [uid]
         while stack:
             u = stack.pop()
@@ -247,15 +292,40 @@ def build(case: Case) -> Trace:
             if p in by_uid and by_uid[p].kind == "HAZARD":
                 gap("WRONG_RELATION", "low", it.uid,
                     f"{p} is a hazard: link it with ROLE: Mitigates, not as a parent", [it.uid], safe)
-        for path in it.implemented_in:
-            if not (case.system_root / _strip_symbol(path)).exists():
-                gap("BROKEN_LINK", "high", it.uid,
-                    f"IMPLEMENTED_IN names {path}, which does not exist", [it.uid], safe)
+        for p in it.parents:
+            if p in by_uid and by_uid[p].kind == "ASSUMPTION":
+                gap("WRONG_RELATION", "low", it.uid,
+                    f"{p} is an assumption: link it with ROLE: Assumes, not as a parent", [it.uid], safe)
+        for a in it.assumes:
+            if a in by_uid and by_uid[a].kind != "ASSUMPTION":
+                gap("WRONG_RELATION", "low", it.uid,
+                    f"{a} is not an assumption; ROLE: Assumes links only to assumptions", [it.uid], safe)
+        for field_name, paths in (("IMPLEMENTED_IN", it.implemented_in), ("BOUND_TO", it.bound_to)):
+            for path in paths:
+                if not (case.system_root / _strip_symbol(path)).exists():
+                    gap("BROKEN_LINK", "high", it.uid,
+                        f"{field_name} names {path}, which does not exist", [it.uid], safe)
         if it.tier == "Subsystem" and not it.implemented_in:
             gap("NO_IMPLEMENTATION_LINK", "info", it.uid,
                 "no IMPLEMENTED_IN: staleness falls back to every source file", [it.uid], safe)
 
-        impl_paths = [_strip_symbol(p) for p in it.implemented_in] or list(case.sources)
+        impl_paths = [_strip_symbol(p) for p in (it.implemented_in or it.bound_to)] or list(case.sources)
+        behind: dict[str, list[str]] = defaultdict(list)   # code behind its assumptions -> assumptions
+        for a in it.assumes:
+            if a in by_uid:
+                for p in by_uid[a].bound_to:
+                    behind[_strip_symbol(p)].append(a)
+        bound = {p: ", ".join(a) for p, a in behind.items()}
+
+        def stale(rec: dict, paths: list[str]) -> str | None:
+            """Why ``rec`` no longer supports this item: changed files (its own, its tests', the
+            code behind its assumptions), or a reworded assumption."""
+            why = [fresh.staleness(rec, sorted(set(paths) | set(bound)), bound)]
+            then = rec.get("items_sha256", {})
+            for a in it.assumes:
+                if a in by_uid and a in then and then[a] != evidence.statement_sha256(by_uid[a].statement):
+                    why.append(f"assumption {a} was reworded")
+            return "; ".join(w for w in why if w) or None
 
         # Test.
         if "Test" in it.methods or linked:
@@ -284,8 +354,9 @@ def build(case: Case) -> Trace:
                         f"linked test(s) absent from {usable_test['id']} or skipped",
                         missing + skipped + [usable_test["id"]], safe)
                 else:
-                    paths = sorted({t.file for t in linked} | set(impl_paths))
-                    why = fresh.staleness(usable_test, paths)
+                    paths = sorted({t.file for t in linked} | set(impl_paths) | set(case.test_support)
+                                   | _conftests(case.system_root, [t.file for t in linked]))
+                    why = stale(usable_test, paths)
                     dirty_run = _touches(usable_test["system"].get("dirty_paths", []), paths)
                     if why:
                         methods["Test"] = WEAK
@@ -348,7 +419,7 @@ def build(case: Case) -> Trace:
                             f"'{c.text}' passes only on imported evidence {rec['id']}, whose producing "
                             "commit is unknown; re-run the campaign under Groundcase", [rec["id"]], safe)
                         state = WEAK
-                    why = fresh.staleness(rec, list(case.sources))
+                    why = stale(rec, list(case.sources))
                     if why:
                         gap("STALE_EVIDENCE", hi, it.uid, f"'{c.text}' passed in {rec['id']}, but {why}",
                             [rec["id"]], safe)
@@ -379,7 +450,7 @@ def build(case: Case) -> Trace:
                 gap("FAILING", "high", it.uid, f"the {m.lower()} recorded by {who} in {rec['id']} "
                     f"found the requirement not met: {rec['summary']}", [rec["id"]], safe)
                 continue
-            why = fresh.staleness(rec, impl_paths)
+            why = stale(rec, impl_paths)
             if rec["subject_sha256"] != evidence.statement_sha256(it.statement):
                 why = "the requirement's statement changed since" + (f"; {why}" if why else "")
             dirty_run = _touches(rec["system"].get("dirty_paths", []), impl_paths)
@@ -398,7 +469,9 @@ def build(case: Case) -> Trace:
         # An unrecorded analysis or inspection is a reminder (info), not a verdict: the
         # status comes from every method that has evidence or is missing it.
         judged = {m: s for m, s in methods.items() if s != MANUAL}
-        if FAIL in judged.values():
+        if it.kind == "ASSUMPTION" and not it.methods:
+            status = "assumed"
+        elif FAIL in judged.values():
             status = "failing"
         elif not judged:
             status = "manual"
@@ -410,8 +483,24 @@ def build(case: Case) -> Trace:
             status = "partial"
         else:
             status = "unverified"
-        statuses.append(ReqStatus(it.uid, it.title, it.tier, safe, status, methods,
+        statuses.append(ReqStatus(it.uid, it.title, it.tier or ("Assumption" if it.kind == "ASSUMPTION" else None),
+                                  safe, status, methods,
                                   [t.nodeid for t in linked], crit_out))
+
+    by_status = {s.uid: s for s in statuses}
+    for it in items:
+        if it.kind != "ASSUMPTION" or not assumed_by[it.uid]:
+            continue
+        s = by_status[it.uid]
+        if s.status == "verified":
+            continue
+        deps = sorted(assumed_by[it.uid])
+        how = {"assumed": "taken as given, never validated",
+               "manual": "not validated yet: its " + " or ".join(m.lower() for m in it.methods) + " is not recorded",
+               }.get(s.status, f"not validated: its evidence is {s.status}")
+        gap("UNVALIDATED_ASSUMPTION", "medium" if s.safety_related else "low", it.uid,
+            f"{it.uid} is {how}; {', '.join(deps)} rest{'s' if len(deps) == 1 else ''} on it",
+            [it.uid, *deps], s.safety_related)
 
     # Deterministic gap IDs and order.
     gaps.sort(key=lambda g: (SEVERITY_ORDER[g.severity], g.code, g.subject))
@@ -426,7 +515,7 @@ def build(case: Case) -> Trace:
         case_dir=str(case.dir), system=case.system_name, system_root=str(root),
         citation_roots=[str(r) for r in case.citation_roots],
         head=git.head(root) if fresh.is_repo else None,
-        dirty_paths=git.dirty_paths(root) if fresh.is_repo else [],
+        dirty_paths=git.dirty_paths(root, case.own_paths) if fresh.is_repo else [],
         requirements_fingerprint=strictdoc.fingerprint(case.requirement_paths),
         evidence_used=[r["id"] for r in ([usable_test] if usable_test else []) + list(usable_camps.values())]
         + sorted(set(used_manual)),

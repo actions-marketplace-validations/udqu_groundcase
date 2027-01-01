@@ -47,11 +47,16 @@ def head(root: Path) -> str | None:
         return None
 
 
-def dirty_paths(root: Path) -> list[str]:
+def _excluded(path: str, exclude: tuple[str, ...]) -> bool:
+    return any(path == e or path.startswith(e.rstrip('/') + '/') for e in exclude)
+
+
+def dirty_paths(root: Path, exclude: tuple[str, ...] = ()) -> list[str]:
     """Tracked files with uncommitted changes, plus untracked files, relative to ``root``.
 
     ``root`` may be a subfolder of the repository (a monorepo): git reports paths from the
     repository root, so they are filtered to the subfolder and made relative to it.
+    Paths under ``exclude`` (such as the case folder, when it lives inside the system) are left out.
     """
     prefix = _git(root, "rev-parse", "--show-prefix").strip()
     out = _git(root, "status", "--porcelain", "--untracked-files=all", "--", ".")
@@ -64,10 +69,10 @@ def dirty_paths(root: Path) -> list[str]:
         if prefix and p.startswith(prefix):
             p = p[len(prefix):]
         paths.append(p)
-    return sorted(p for p in paths if not _generated(p))
+    return sorted(p for p in paths if not _generated(p) and not _excluded(p, exclude))
 
 
-def changed_since(root: Path, commit: str) -> list[str] | None:
+def changed_since(root: Path, commit: str, exclude: tuple[str, ...] = ()) -> list[str] | None:
     """Files that differ between ``commit`` and the working tree, committed or not.
 
     Returns None when the commit is unknown, so callers can't mistake it for "nothing changed".
@@ -76,8 +81,8 @@ def changed_since(root: Path, commit: str) -> list[str] | None:
         out = _git(root, "diff", "--name-only", "--relative", commit)   # relative to root
     except RuntimeError:
         return None
-    files = {f for f in out.split() if not _generated(f)}
-    files.update(dirty_paths(root))
+    files = {f for f in out.split() if not _generated(f) and not _excluded(f, exclude)}
+    files.update(dirty_paths(root, exclude))
     return sorted(files)
 
 

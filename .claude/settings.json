@@ -6,7 +6,10 @@
       "Write(**/evidence/**)",
       "Edit(**/evidence/**)",
       "Bash(groundcase decide:*)",
-      "Bash(groundcase record:*)"
+      "Bash(groundcase record:*)",
+      "Bash(groundcase lock:*)",
+      "Write(**/groundcase.lock)",
+      "Edit(**/groundcase.lock)"
     ]
   }
 }

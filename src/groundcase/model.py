@@ -11,7 +11,7 @@ METHODS = ("Test", "Simulation", "Analysis", "Inspection")
 class Item:
     """An authored artefact with an ID: a requirement or a hazard."""
     uid: str
-    kind: str                                   # "REQUIREMENT" | "HAZARD"
+    kind: str                                   # "REQUIREMENT" | "HAZARD" | "ASSUMPTION"
     title: str
     statement: str
     source: Path                                # the file it was authored in
@@ -23,6 +23,8 @@ class Item:
     implemented_in: list[str] = field(default_factory=list)
     parents: list[str] = field(default_factory=list)     # derived from
     mitigates: list[str] = field(default_factory=list)   # hazards it mitigates
+    assumes: list[str] = field(default_factory=list)     # assumptions it rests on
+    bound_to: list[str] = field(default_factory=list)    # assumptions: the code or data that embodies them
     rationale: str | None = None
 
     @property

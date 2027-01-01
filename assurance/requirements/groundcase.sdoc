@@ -1,0 +1,355 @@
+[DOCUMENT]
+TITLE: Groundcase requirements
+
+[GRAMMAR]
+IMPORT_FROM_FILE: groundcase.sgra
+
+[TEXT]
+STATEMENT: >>>
+Groundcase assessed by itself. Its hazards are the ways it could mislead its user into false assurance: a report that says evidence supports a requirement when it does not. Each system requirement mitigates one of them and is verified by Groundcase's own test suite.
+<<<
+
+[[SECTION]]
+TITLE: Hazards
+
+[HAZARD]
+UID: GC-HZ-1
+TITLE: Outdated evidence reported as current
+STATEMENT: >>>
+A requirement is reported as verified on evidence that no longer represents the code, the requirement's wording, or the order in which evidence was produced.
+<<<
+SEVERITY: Hazardous
+RATIONALE: >>>
+The user relies on a verification that no longer holds; this is the failure Groundcase exists to prevent.
+<<<
+
+[HAZARD]
+UID: GC-HZ-2
+TITLE: Altered evidence or records accepted
+STATEMENT: >>>
+Raw evidence, an assessment, or an inspection attachment is changed after it was recorded, and Groundcase still uses or reports it as recorded.
+<<<
+SEVERITY: Hazardous
+
+[HAZARD]
+UID: GC-HZ-3
+TITLE: Unfounded agent claims accepted
+STATEMENT: >>>
+A finding that cites files, lines, tests, evidence or gaps that do not exist, or no longer say what was quoted, is accepted as a valid finding.
+<<<
+SEVERITY: Major
+
+[HAZARD]
+UID: GC-HZ-4
+TITLE: Human authority bypassed
+STATEMENT: >>>
+An agent or a script records a decision, an analysis or an inspection, which only an accountable person may record.
+<<<
+SEVERITY: Hazardous
+
+[HAZARD]
+UID: GC-HZ-5
+TITLE: A hole in the evidence passes silently
+STATEMENT: >>>
+A requirement, hazard or criterion with nothing real behind it is reported without a gap: an untested requirement, an unmitigated hazard, or a criterion that matches no results.
+<<<
+SEVERITY: Hazardous
+
+[HAZARD]
+UID: GC-HZ-6
+TITLE: The rules loosened to pass the gate
+STATEMENT: >>>
+A requirement, criterion, verification method or the case configuration is weakened, or a requirement removed, and the gate passes without anyone reviewing the change.
+<<<
+SEVERITY: Hazardous
+RATIONALE: >>>
+The cheapest way for a coding agent to close gaps is to change the rules rather than the system.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: System requirements
+
+[REQUIREMENT]
+UID: GC-1
+TIER: System
+VERIFICATION: Test
+TITLE: Evidence goes stale when its code changes
+STATEMENT: >>>
+Test and inspection evidence shall stop counting as current once a file it depends on has changed since it was produced, committed or not, and shall keep counting when only unrelated files or generated caches changed.
+<<<
+IMPLEMENTED_IN: >>>
+src/groundcase/trace.py
+src/groundcase/git.py
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GC-HZ-1
+  ROLE: Mitigates
+
+[REQUIREMENT]
+UID: GC-2
+TIER: System
+VERIFICATION: Test
+TITLE: Evidence goes stale when the requirement is reworded
+STATEMENT: >>>
+An inspection or analysis record shall stop counting as current once the wording of the requirement it reviewed has changed, ignoring whitespace.
+<<<
+IMPLEMENTED_IN: >>>
+src/groundcase/trace.py
+src/groundcase/evidence.py
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GC-HZ-1
+  ROLE: Mitigates
+
+[REQUIREMENT]
+UID: GC-15
+TIER: System
+VERIFICATION: Test
+TITLE: Evidence goes stale when an assumption it rests on changes
+STATEMENT: >>>
+Evidence for a requirement shall stop counting as current once an assumption the requirement rests on has been reworded, or the code that assumption is bound to has changed, and the report shall name the assumption.
+<<<
+IMPLEMENTED_IN: >>>
+src/groundcase/trace.py
+src/groundcase/evidence.py
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GC-HZ-1
+  ROLE: Mitigates
+
+[REQUIREMENT]
+UID: GC-3
+TIER: System
+VERIFICATION: Test
+TITLE: Unreproducible evidence is never fully trusted
+STATEMENT: >>>
+Evidence produced from uncommitted code, imported from outside Groundcase, or produced in a shallow clone whose history is missing shall never count as fully current, and the report shall say why.
+<<<
+IMPLEMENTED_IN: >>>
+src/groundcase/trace.py
+src/groundcase/evidence.py
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GC-HZ-1
+  ROLE: Mitigates
+
+[REQUIREMENT]
+UID: GC-4
+TIER: System
+VERIFICATION: Test
+TITLE: The newest evidence counts
+STATEMENT: >>>
+Of several evidence records for the same thing, the one produced last shall count, including records made within the same second.
+<<<
+IMPLEMENTED_IN: >>>
+src/groundcase/evidence.py
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GC-HZ-1
+  ROLE: Mitigates
+
+[REQUIREMENT]
+UID: GC-5
+TIER: System
+VERIFICATION: Test
+TITLE: Altered records are detected and not used
+STATEMENT: >>>
+A raw evidence file or inspection attachment that no longer matches its recorded hash shall be reported and not used as evidence; an assessment or decision changed after it was pinned shall be reported by the integrity check.
+<<<
+IMPLEMENTED_IN: >>>
+src/groundcase/evidence.py
+src/groundcase/assess.py
+src/groundcase/trace.py
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GC-HZ-2
+  ROLE: Mitigates
+
+[REQUIREMENT]
+UID: GC-6
+TIER: System
+VERIFICATION: Test
+TITLE: Findings must cite what exists
+STATEMENT: >>>
+A findings file shall be rejected if any citation does not resolve: a file or line range that does not exist, a quote not found at the cited lines, or a test, evidence record or gap the current trace does not contain.
+<<<
+IMPLEMENTED_IN: >>>
+src/groundcase/findings.py
+src/groundcase/trace.py
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GC-HZ-3
+  ROLE: Mitigates
+
+[REQUIREMENT]
+UID: GC-17
+TIER: System
+VERIFICATION: Test
+TITLE: A changed basis fails the gate
+STATEMENT: >>>
+Once the basis is locked, any difference from the lock (a requirement, hazard or assumption added, removed or changed in any field; the case configuration; a declared basis file) shall be a high-severity gap naming what changed, and whitespace-only edits or moving an item within its file shall not.
+<<<
+IMPLEMENTED_IN: >>>
+src/groundcase/basis.py
+src/groundcase/trace.py
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GC-HZ-6
+  ROLE: Mitigates
+
+[REQUIREMENT]
+UID: GC-7
+TIER: System
+VERIFICATION: Test
+TITLE: Only a person at a terminal records decisions and inspections
+STATEMENT: >>>
+Decisions, analyses, inspections and the locked basis shall be recorded only from an interactive terminal; from a script or an agent the command shall refuse and record nothing.
+<<<
+IMPLEMENTED_IN: >>>
+src/groundcase/assess.py
+src/groundcase/manual.py
+src/groundcase/basis.py
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GC-HZ-4
+  ROLE: Mitigates
+
+[REQUIREMENT]
+UID: GC-8
+TIER: System
+VERIFICATION: Test
+TITLE: Structural holes are gaps
+STATEMENT: >>>
+A requirement whose declared method has nothing behind it, a hazard no requirement mitigates, and a link to something that does not exist shall each be reported as a gap, without running anything.
+<<<
+IMPLEMENTED_IN: >>>
+src/groundcase/trace.py
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GC-HZ-5
+  ROLE: Mitigates
+
+[REQUIREMENT]
+UID: GC-16
+TIER: System
+VERIFICATION: Test
+TITLE: Unvalidated assumptions are gaps
+STATEMENT: >>>
+An assumption that requirements rest on and that is not verified shall be reported as a gap naming those requirements, at medium severity when any of them is safety-related.
+<<<
+IMPLEMENTED_IN: >>>
+src/groundcase/trace.py
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GC-HZ-5
+  ROLE: Mitigates
+
+[REQUIREMENT]
+UID: GC-9
+TIER: System
+VERIFICATION: Test
+TITLE: A criterion never passes by default
+STATEMENT: >>>
+An acceptance criterion that matches no result rows, or cannot be parsed, shall be an error, never a pass; a failing criterion shall report the rows and values that fail.
+<<<
+IMPLEMENTED_IN: >>>
+src/groundcase/criteria.py
+src/groundcase/trace.py
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GC-HZ-5
+  ROLE: Mitigates
+
+[REQUIREMENT]
+UID: GC-14
+TIER: System
+VERIFICATION: Test
+TITLE: Failures fail the requirement
+STATEMENT: >>>
+A requirement shall be reported as failing when any linked test fails (including a single failed case of a parametrised test), a criterion is violated, or a recorded analysis or inspection found it not met.
+<<<
+IMPLEMENTED_IN: >>>
+src/groundcase/trace.py
+src/groundcase/adapters/pytest_links.py
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GC-HZ-5
+  ROLE: Mitigates
+
+[REQUIREMENT]
+UID: GC-10
+TIER: System
+VERIFICATION: Test
+TITLE: A CI gate
+STATEMENT: >>>
+`groundcase trace --fail-on <severity>` shall exit with a non-zero code when any gap is at least that severe, and with zero otherwise.
+<<<
+IMPLEMENTED_IN: >>>
+src/groundcase/cli.py
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GC-HZ-5
+  ROLE: Mitigates
+
+[REQUIREMENT]
+UID: GC-11
+TIER: System
+VERIFICATION: Test
+TITLE: Stable gap IDs
+STATEMENT: >>>
+The same case state shall always produce the same gap IDs, so findings can cite them.
+<<<
+IMPLEMENTED_IN: >>>
+src/groundcase/trace.py
+<<<
+
+[REQUIREMENT]
+UID: GC-12
+TIER: System
+VERIFICATION: Test
+TITLE: The tutorial stays true
+STATEMENT: >>>
+The tutorial and glossary shall name every gap code, status and command, and the tutorial's main story shall produce the outcomes the tutorial states.
+<<<
+IMPLEMENTED_IN: >>>
+examples/tutorial/TUTORIAL.md
+examples/tutorial/GLOSSARY.md
+<<<
+RATIONALE: >>>
+A new user learns what the results mean from the tutorial; if it drifts from the tool, they will misread reports.
+<<<
+
+[REQUIREMENT]
+UID: GC-13
+TIER: System
+VERIFICATION: Test, Inspection
+TITLE: No claim of certification
+STATEMENT: >>>
+The README and every assessment shall state that Groundcase prepares evidence and finds gaps, and does not certify, approve or release anything.
+<<<
+IMPLEMENTED_IN: >>>
+README.md
+src/groundcase/assess.py
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: GC-HZ-4
+  ROLE: Mitigates
+
+[[/SECTION]]

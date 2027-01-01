@@ -37,6 +37,21 @@ class Case:
     campaigns: dict[str, Campaign] = field(default_factory=dict)
     domain: str | None = None
     citation_roots: list[Path] = field(default_factory=list)   # extra folders findings may cite
+    test_support: list[str] = field(default_factory=list)      # files every test may depend on
+    basis_paths: list[str] = field(default_factory=list)       # files the locked basis covers
+
+    @property
+    def own_paths(self) -> tuple[str, ...]:
+        """The case folder relative to the system root, if the case lives inside the system.
+
+        Groundcase's own output there (evidence, findings, assessments) is not a change to the
+        system, so git status and change detection leave it out.
+        """
+        try:
+            rel = self.dir.resolve().relative_to(self.system_root.resolve())
+        except ValueError:
+            return ()
+        return (rel.as_posix(),) if rel.parts else ()
 
     @property
     def evidence_dir(self) -> Path:
@@ -84,6 +99,8 @@ def load_case(case_dir: Path | None = None) -> Case:
         system_root=root,
         sources=sysc.get("sources", ["src"]),
         tests=sysc.get("tests", ["tests"]),
+        test_support=sysc.get("test_support", []),
+        basis_paths=raw.get("basis", {}).get("paths", []),
         requirement_paths=[(d / p).resolve() for p in req.get("paths", ["requirements"])],
         verify_command=ver.get("command"),
         verify_timeout_min=float(ver.get("timeout_minutes", 30)),

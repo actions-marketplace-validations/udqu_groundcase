@@ -21,7 +21,8 @@ Terms in **bold** are defined in the [glossary](GLOSSARY.md).
 10. [Inspect, assess, check, decide](#10-inspect-assess-check-decide)
 11. [Breaking things on purpose](#11-breaking-things-on-purpose)
 12. [Agent skills](#12-agent-skills)
-13. [Beyond the tutorial](#13-beyond-the-tutorial)
+13. [What the evidence rests on](#13-what-the-evidence-rests-on)
+14. [Beyond the tutorial](#14-beyond-the-tutorial)
 
 ---
 
@@ -932,21 +933,181 @@ not a code change. Undo with `(cd ../stopbot && git revert --no-edit HEAD)` and 
 
 ---
 
-## 13. Beyond the tutorial
+## 13. What the evidence rests on
+
+> **Why this matters.** Every piece of evidence rests on things nobody tests: the floor's
+> friction, how fast the brakes act, whether the simulator is realistic. Left unwritten they are
+> invisible; SR-4 passed in chapter 12 only because the simulator assumes instant braking.
+> Written down as **assumptions**, they become items Groundcase tracks: what rests on each,
+> whether anyone validated it, and which evidence goes stale when one changes.
+
+**Step 1: update the grammar.** Assumptions are new in Groundcase 0.2. If your case was created
+with an earlier version, copy the current grammar in (it is harmless otherwise):
+
+```bash
+cd ~/gc-tutorial/case
+groundcase grammar requirements
+```
+
+**Step 2: write the assumptions down.** In `requirements/stopbot.sdoc`, add this section just
+before the Hazards section (the first `[[SECTION]]` line):
+
+```
+[[SECTION]]
+TITLE: Assumptions
+
+[ASSUMPTION]
+UID: AS-1
+TITLE: Wet floor friction
+STATEMENT: >>>
+On the wettest floor the robot operates on, tyre-floor friction is at least 0.15.
+<<<
+BOUND_TO: >>>
+stopbot/sim.py
+<<<
+RATIONALE: >>>
+The simulator's wet floor uses this value.
+<<<
+
+[ASSUMPTION]
+UID: AS-2
+TITLE: Brakes act immediately
+STATEMENT: >>>
+A braking command takes effect within one control step (10 ms).
+<<<
+BOUND_TO: >>>
+stopbot/sim.py
+<<<
+RATIONALE: >>>
+The simulator applies each command in the step it is issued.
+<<<
+
+[[/SECTION]]
+```
+
+`BOUND_TO` names the code that embodies an assumption. Now say which requirements rest on them:
+in **SR-1** and in **SR-4**, add these lines right under `ROLE: Mitigates`:
+
+```
+- TYPE: Parent
+  VALUE: AS-1
+  ROLE: Assumes
+- TYPE: Parent
+  VALUE: AS-2
+  ROLE: Assumes
+```
+
+```bash
+groundcase trace
+```
+
+```
+- 7 requirements, 3 hazards, 2 assumptions, 4/7 tests linked to a requirement
+- Status: ✅ verified 7, 💭 assumed 2
+...
+| 💭 | AS-1 | Assumption | ⚠ |  |  |  | Wet floor friction |
+| 💭 | AS-2 | Assumption | ⚠ |  |  |  | Brakes act immediately |
+...
+- **medium** `UNVALIDATED_ASSUMPTION:AS-1`: AS-1 is taken as given, never validated; SR-1, SR-4 rest on it
+- **medium** `UNVALIDATED_ASSUMPTION:AS-2`: AS-2 is taken as given, never validated; SR-1, SR-4 rest on it
+```
+
+Nothing failed, yet the picture changed: both assumptions are safety-related (⚠), because the
+requirements resting on them are. And writing AS-2 down exposes it: the controller allows 0.1 s
+for reaction (`REACTION_TIME` in `controller.py`), while the evidence assumes 10 ms.
+
+**Step 3: validate AS-1.** A test engineer measures the wettest floor: the lowest friction is
+0.18. Bring the model and the assumption in line with the measurement:
+
+- in `../stopbot/stopbot/sim.py`, set `FLOORS = {"dry": 0.5, "wet": 0.18}`;
+- in AS-1, change `0.15` to `0.18` in the statement, and add the line
+  `VERIFICATION: Inspection` right after the statement's closing `<<<`.
+
+```bash
+(cd ../stopbot && git commit -qam "Wet floor friction as measured: 0.18")
+groundcase trace
+```
+
+```
+- **high** `STALE_EVIDENCE:SR-1`: tests passed in EV-...-tests, but changed since it ran: stopbot/sim.py (bound to AS-1, AS-2)
+...
+- **high** `STALE_EVIDENCE:SR-4`: 'stopbot / popup-* / collisions == 0' passed in EV-...-campaign-stopbot, but changed since it ran: stopbot/sim.py (bound to AS-1, AS-2)
+- **medium** `UNVALIDATED_ASSUMPTION:AS-1`: AS-1 is not validated yet: its inspection is not recorded; SR-1, SR-4 rest on it
+```
+
+The code behind an assumption changed, so the evidence resting on it went stale, and the message
+says through which assumption. (Rewording an assumption does the same for evidence recorded
+after it existed.) Re-run the evidence and record the measurement as AS-1's inspection:
+
+```bash
+groundcase verify
+groundcase campaign run stopbot
+cat > friction-report.md <<'EOF'
+# Inspection of AS-1 (wet floor friction)
+Measured: drag-sled friction test on the wettest floor, 10 runs.
+Found: lowest friction coefficient 0.18; the simulator's wet floor uses 0.18.
+Result: met.
+EOF
+groundcase record AS-1 --file friction-report.md      # answer pass
+groundcase trace
+```
+
+```
+- Status: ✅ verified 8, 💭 assumed 1
+- Gaps: 0 high, 1 medium, 0 low, 0 info
+...
+- **medium** `UNVALIDATED_ASSUMPTION:AS-2`: AS-2 is taken as given, never validated; SR-1, SR-4 rest on it
+```
+
+**What's left is the honest state.** AS-2 stays a visible gap, and it should: Groundcase cannot
+make an assumption true, but it makes sure nobody forgets it. Closing it takes a decision by the
+requirements' owner, not a code change: validate it (measure the brakes and record it), or
+change it to the truth and let the evidence follow (chapter 12's exercise shows SR-4 then fails).
+`groundcase safety-case --out safety-case.md` now draws each assumption beside the requirements
+that rest on it (AS-1 green, AS-2 dashed yellow) and lists AS-2 under "Unvalidated assumptions".
+
+**Shared test code.** SR-3's test runs the simulator too, yet changing `sim.py` left its evidence
+current: Groundcase counts a test's own file, its `conftest.py` and its requirement's
+`IMPLEMENTED_IN`, nothing else. List files that tests depend on in `groundcase.toml`, under
+`[system]`: `test_support = ["stopbot/sim.py"]`.
+
+---
+
+## 14. Beyond the tutorial
 
 - **CI gate.** `groundcase trace --fail-on high` prints the same report, but its **exit code**
   (the number CI looks at: 0 passes, anything else fails) is 1 if any gap is at least that severe:
 
   ```bash
   groundcase trace --fail-on high > /dev/null; echo "exit code: $?"     # exit code: 0
-  groundcase trace --fail-on info > /dev/null; echo "exit code: $?"     # exit code: 0
+  groundcase trace --fail-on info > /dev/null; echo "exit code: $?"     # exit code: 1 (AS-2)
   ```
 
-  The finished case has no gaps at all, so both pass. Repeat any exercise from chapter 11 and
-  see which levels fail (exercise 9, an info gap, fails only `--fail-on info`).
+  AS-2's medium gap fails the strictest level and passes `high`. Pick the level your project
+  can hold; a gate that always fails gets switched off.
 
   In GitHub Actions, the Groundcase action does this for you and puts the report on the run's
   page (see the README).
+- **Lock the rules.** A gate can be passed by weakening the rules instead of fixing the system,
+  and nothing in the trace changes: loosen SR-1's wet-floor criterion and SR-1 stays ✅.
+  `groundcase lock` fingerprints the rules (every field of every requirement, hazard and
+  assumption, `groundcase.toml`, and any files under `[basis] paths`, such as the simulator);
+  afterwards any difference is a high `BASIS_CHANGED` gap, so the gate fails until a person
+  reviews the change and locks again. Like `decide`, it runs only from a terminal.
+
+  ```bash
+  groundcase lock                          # answer y, your name, and why
+  sed -i 's#^stopbot / wet-\* / margin_min >= 0.2$#stopbot / wet-* / margin_min >= 0.0#' requirements/stopbot.sdoc
+  groundcase trace --all | grep BASIS
+  ```
+
+  ```
+  - **high** `BASIS_CHANGED:basis`: the basis differs from groundcase.lock (locked ... by <you>): SR-1 changed (ACCEPTANCE); review the change, then `groundcase lock`
+  ```
+
+  Put the criterion back (`>= 0.2`) and the gap goes. Commit `groundcase.lock`, so a change to
+  the rules shows up in review. To cover the simulator too, add `[basis]` with
+  `paths = ["stopbot/sim.py"]` to `groundcase.toml` and lock again.
 - **Machine-readable output.** `groundcase trace --json` gives the full graph for dashboards or
   your own checks.
 - **StrictDoc's own tools** still work on the requirements:
